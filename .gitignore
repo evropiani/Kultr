@@ -27,3 +27,11 @@ music/
 npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# Signing keys and credentials: never commit (see CLAUDE.md)
+*.p12
+*.jks
+*.keystore
+*.p8
+*.pem
+*.mobileprovision
