@@ -7,6 +7,18 @@ only fixed.
 
 ---
 
+## 1.16.0 — 2026-12-09
+
+### 2026-12-09 17:51 — Announcements from kultr.cc
+
+- **Announcements.** Now and then Kultr shows a short note when it opens,
+  for example about a new K app to try or an update worth getting. Close it
+  (or follow its button) and that note is gone for good in this browser or
+  desktop app; the next new one shows up without updating Kultr. Kultr
+  looks for them at kultr.cc when it opens and when you come back to it, at
+  most every ten minutes. Offline, nothing shows. The same notes reach
+  Kultr on iPhone and Android and the other K apps.
+
 ## 1.15.1 — 2026-11-09
 
 ### 2026-11-09 17:44 — The sign-in page scrolls on phones

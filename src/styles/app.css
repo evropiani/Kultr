@@ -1758,6 +1758,13 @@
 .sheet__head h2 {
   flex: 1;
 }
+/* An announcement from kultr.cc: its text keeps the file's line breaks. */
+.announcement__body {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.55;
+  white-space: pre-line;
+}
 
 /* Context menu. */
 .menu {

@@ -23,6 +23,7 @@ import { Stations } from '@/routes/Stations'
 import { Planner } from '@/routes/Planner'
 import { Recap } from '@/routes/Recap'
 import { UpdateLog, WhatsNew } from '@/components/WhatsNew'
+import { Announcements } from '@/components/Announcements'
 import { Welcome } from '@/components/Welcome'
 import { CratePickerModal } from '@/components/Crates'
 import { CratePage, Crates } from '@/routes/Crates'
@@ -340,6 +341,7 @@ export function App() {
       <CratePickerModal />
       <OfflineDestinationPrompt />
       <ShortcutsModal />
+      <Announcements />
       <DropZone />
       <Toasts />
     </>
