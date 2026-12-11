@@ -3751,3 +3751,526 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Song editor (desktop app). A wide sheet that only closes with its buttons. */
+.editor {
+  position: relative;
+  width: min(880px, 100%);
+  max-height: min(90vh, 900px);
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.editor--album {
+  width: min(640px, 100%);
+}
+.editor .sheet__head {
+  position: sticky;
+  top: -22px;
+  z-index: 3;
+  margin: -22px -22px 12px;
+  padding: 16px 22px 12px;
+  background: var(--glass-tint-strong);
+  border-bottom: 1px solid var(--line);
+}
+.editor__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor__center {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 36px 12px;
+  text-align: center;
+  color: var(--ink-2);
+}
+.editor__center p {
+  margin: 0;
+  max-width: 46ch;
+}
+.editor__bar {
+  width: min(240px, 80%);
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: rgb(var(--ink-rgb) / 0.1);
+  overflow: hidden;
+}
+.editor__bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s var(--ease-out);
+}
+.editor__tabs {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.editor__problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.editor__problem > span:nth-child(2) {
+  flex: 1;
+}
+.editor__problem-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.editor__sound,
+.editor__details {
+  display: grid;
+  gap: 14px;
+}
+fieldset.editor__details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.editor__mono {
+  font-variant-numeric: tabular-nums;
+}
+.editor__dim {
+  color: var(--ink-3);
+}
+.editor__times {
+  display: flex;
+  justify-content: space-between;
+}
+.editor__time {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+}
+.editor__time-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.editor__time-title[data-selected='true'] {
+  color: var(--accent);
+}
+.editor__transport {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.editor__play {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  flex: none;
+}
+.editor__play[disabled] {
+  opacity: 0.4;
+}
+.editor__clock {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.editor__clock strong {
+  font-size: 18px;
+}
+.editor__clock span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.editor__zoom {
+  width: auto;
+  height: 34px;
+}
+.editor__fine {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: var(--sand);
+}
+.editor__fine-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.editor__fine-value {
+  display: grid;
+  min-width: 96px;
+}
+.editor__fine-value span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.editor__fine-value strong {
+  font-size: 18px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.editor__actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.editor__cuts {
+  display: grid;
+  gap: 8px;
+}
+.editor__cuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.editor__cuts-head h4 {
+  margin: 0;
+  color: var(--ink-2);
+}
+.editor__cut {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 12px;
+  border-radius: var(--r-md);
+  background: var(--sand);
+  cursor: pointer;
+}
+.editor__cut[data-selected='true'] {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.editor__fields {
+  display: grid;
+  gap: 10px;
+}
+.editor__fields-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.editor__field {
+  display: grid;
+  gap: 5px;
+}
+.editor__field label,
+.editing-form label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  padding-left: 2px;
+}
+.editor__lyrics {
+  height: auto;
+  min-height: 180px;
+  padding: 10px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.editor__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgb(0 0 0 / 0.25);
+}
+.editor__overlay-card {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(340px, 90%);
+  padding: 20px;
+  border-radius: var(--r-lg);
+  text-align: center;
+}
+.editor__overlay-card p {
+  margin: 0;
+}
+.editor__overlay-card .editor__center {
+  padding: 8px;
+}
+.editor__songs {
+  display: grid;
+  gap: 2px;
+}
+.editor__song {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+.editor__song > :first-child {
+  width: 24px;
+  text-align: right;
+  font-size: 12px;
+}
+.editor__song-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor__song-failed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 55%;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.editor__song-failed span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor__footer {
+  position: sticky;
+  bottom: -22px;
+  margin: 14px -22px -22px;
+  padding: 12px 22px;
+  background: var(--glass-tint-strong);
+  border-top: 1px solid var(--line);
+}
+.editor__footer .editor__center {
+  padding: 4px;
+}
+.editor__footer--row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.editor__footer--row span {
+  flex: 1;
+  font-size: 13px;
+}
+
+/* The waveform: kept sound in the accent colour, handles to drag. */
+.wave {
+  position: relative;
+  height: 156px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  background: var(--sand);
+  overflow-x: hidden;
+  overflow-y: hidden;
+  user-select: none;
+  touch-action: none;
+}
+.wave[data-zoomed='true'] {
+  overflow-x: auto;
+  height: 168px;
+}
+.wave__inner {
+  position: relative;
+  height: 156px;
+  cursor: text;
+}
+.wave__canvas {
+  position: absolute;
+  inset: 0;
+  height: 156px;
+  pointer-events: none;
+}
+.wave__trim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(var(--ink-rgb) / 0.1);
+  pointer-events: none;
+}
+.wave__cut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+  border: 1px dashed color-mix(in srgb, var(--danger) 70%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+  cursor: pointer;
+}
+.wave__cut[data-selected='true'] {
+  background: color-mix(in srgb, var(--danger) 24%, transparent);
+}
+.wave__playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+.wave__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  margin-left: -11px;
+  display: grid;
+  place-items: center;
+  cursor: ew-resize;
+  z-index: 2;
+}
+.wave__handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 10px;
+  width: 2px;
+  background: var(--accent);
+}
+.wave__handle[data-tone='danger']::before {
+  background: var(--danger);
+}
+.wave__grip {
+  position: relative;
+  width: 12px;
+  height: 38px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.wave__grip::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 11px;
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.85);
+}
+.wave__handle[data-tone='danger'] .wave__grip {
+  background: var(--danger);
+}
+.wave__handle[data-selected='true'] .wave__grip {
+  width: 16px;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+}
+.wave__handle[data-selected='true'] .wave__grip::after {
+  left: 7px;
+}
+
+/* The cover inside a file. */
+.cover-editor {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cover-editor__art {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  flex: none;
+  border-radius: var(--r-md);
+  background: var(--sand);
+  color: var(--ink-3);
+  overflow: hidden;
+}
+.cover-editor__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Settings → Song editing. */
+.editing-setup {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0 14px;
+}
+.editing-setup + .editing-setup {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.editing-setup__title {
+  margin: 0;
+  font-size: 14px;
+}
+.editing-form {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+.editing-form__pair {
+  display: flex;
+  gap: 8px;
+}
+.editing-form__port {
+  width: 84px;
+  flex: none;
+}
+.editing-setup__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.editing-setup__result {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--sand);
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.editing-setup__result[data-tone='danger'] {
+  color: var(--danger);
+}
+.editing-original {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.editing-original__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.editing-original__text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .editing-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

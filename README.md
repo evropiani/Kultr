@@ -74,6 +74,7 @@ Questions or ideas? Join [r/Kultr](https://www.reddit.com/r/Kultr/) on Reddit, o
 | **Select and act in bulk** | Tick boxes on tracks and cards (shift-click for a range), then download, delete, queue, favourite or add to a playlist in one go. |
 | **Drag and drop** | Drag any track, album or artist onto a target: play next, add to queue, favourite, sync offline, or delete downloads. |
 | **Listening, kept on your server** | Every play is sent to Navidrome with the time it happened, so *recently played*, *most played* and the Listening page are the same on every device and come back after clearing the browser. Plays made offline are queued and sent when the connection returns; plays made on other devices show up when you come back to the tab. |
+| **Edit songs** (desktop app) | Trim a song, cut parts out and change its tags, lyrics and cover, or a whole album's at once, without re-encoding. Saved straight into your Navidrome music folder over SFTP or WebDAV (admins only), or over the files on your computer, with each original kept for a week. [More →](#editing-songs) |
 | **No server needed** | Point Kultr at the folder your music is in and it builds the library from the files themselves: tags from MP3, FLAC, AAC/M4A, Ogg Vorbis, Opus, WAV and AIFF, covers from the pictures beside them or inside them, lyrics from the tags. Favourites, ratings, playlists and play counts are kept on your computer. Everything else — crossfade, InjeKt, Karousel, the equaliser — works the same. [More →](#without-a-server) |
 | **Many servers** | Add as many Navidrome servers as you like, give each one a name, switch between them, and turn one off without deleting it. |
 | **A home page you choose** | Stations, Rediscover (albums you loved and haven't played for a year) and fifteen more shelves — most played, random, favourite and recently added, across tracks, albums, artists, playlists and radio — switched on, off and reordered to taste. A shelf with nothing to show is skipped rather than left empty. |
@@ -438,6 +439,42 @@ offered. Switching between your music and a server swaps the library over.
 
 ---
 
+## Editing songs
+
+The [desktop app](https://github.com/evropiani/Kultr/releases/latest) can
+change the music files themselves. **Edit song…** in a song's menu trims its
+start and end, cuts parts out and changes its title, artist, album, album
+artist, number, year, genre, lyrics and cover; **Edit album…** on an album
+changes the album, album artist, year, genre and cover in every song at once.
+MP3, FLAC, M4A (AAC and Apple Lossless), WAV and AIFF work; Ogg and Opus
+don't.
+
+- **No re-encoding.** MP3 and AAC are cut at the nearest frame (a few
+  hundredths of a second), FLAC and Apple Lossless at the nearest block
+  (about a tenth of a second), WAV and AIFF to the sample. Only what you
+  change is written.
+- **On a server.** Navidrome never writes to music files, so Kultr saves the
+  edited file into the music folder itself, over **SFTP** or **WebDAV**, with
+  a login you enter once in **Settings → Song editing** (on a seedbox, its
+  SFTP or WebDAV login). Kultr asks Navidrome where the file is, finds it
+  through that login, uploads the new file beside it and swaps it in, then
+  asks Navidrome to scan. Only Navidrome admins see the editor. The SFTP
+  server's key is trusted the first time and checked every time after.
+- **On your computer.** With music on this computer, the edited file is
+  saved over the one in your music folder.
+- **Backups.** Each original is kept on this computer for 7 days first
+  (**Settings → Song editing → Originals on this computer**), and can be put
+  back from there.
+- **Not in the browser.** A web page can't open an SFTP connection, and a
+  seedbox's WebDAV doesn't accept uploads from one, so web.kultr.cc doesn't
+  have the editor.
+
+The file login is kept by the desktop app, with the password encrypted by the
+system where it can be (otherwise only until Kultr closes), and is never part
+of a settings export.
+
+---
+
 ## Your data
 
 - Your password is kept in this browser, because Subsonic authentication needs
@@ -457,7 +494,7 @@ offered. Switching between your music and a server swaps the library over.
 - With music on this computer, its play counts, favourites, ratings and
   playlists live in this browser (IndexedDB `kultr-local`), beside the list of
   files and the covers. Removing a folder in Settings forgets it; the files
-  themselves are never changed.
+  themselves are only changed when you edit a song in the desktop app.
 - Kultr talks to exactly one host: your Navidrome (or none, with music on this
   computer). No analytics, no telemetry, no third-party requests, no fonts
   loaded from anyone's CDN.

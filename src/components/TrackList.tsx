@@ -10,6 +10,7 @@ import {
   ListPlus,
   MoreHorizontal,
   Play,
+  Scissors,
   Share2,
   Sparkles,
   Trash2,
@@ -30,6 +31,7 @@ import { usePlaylistPicker } from './AddToPlaylist'
 import { draggableProps } from './DropZone'
 import { useCratePicker } from './Crates'
 import { Package } from 'lucide-react'
+import { useCanEdit, useEditing } from '@/edit/center'
 import { t } from '@/i18n'
 
 export type SortField = 'none' | 'title' | 'artist' | 'album' | 'duration' | 'year' | 'added' | 'plays'
@@ -241,6 +243,7 @@ function TrackRow({
   const download = useOffline((state) => state.download)
   const removeOffline = useOffline((state) => state.remove)
   const isOffline = offlineIds.has(song.id)
+  const canEdit = useCanEdit(song)
 
   const items: MenuItem[] = [
     {
@@ -307,6 +310,15 @@ function TrackRow({
     if (!isLocalId(song.id)) return true
     return ![t('Sync offline'), t('Remove download'), t('Copy share link')].includes(item.label)
   })
+
+  if (canEdit) {
+    items.push({
+      label: t('Edit song…'),
+      icon: <Scissors size={15} />,
+      separatorBefore: true,
+      onSelect: () => useEditing.getState().edit(song),
+    })
+  }
 
   if (onRemove) {
     items.push({

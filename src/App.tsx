@@ -26,6 +26,7 @@ import { UpdateLog, WhatsNew } from '@/components/WhatsNew'
 import { Announcements } from '@/components/Announcements'
 import { Welcome } from '@/components/Welcome'
 import { CratePickerModal } from '@/components/Crates'
+import { EditorHost } from '@/components/edit/EditorHost'
 import { CratePage, Crates } from '@/routes/Crates'
 import { Studio } from '@/routes/Studio'
 import { useAuth } from '@/store/auth'
@@ -339,6 +340,7 @@ export function App() {
       <NowPlaying />
       <AddToPlaylistModal />
       <CratePickerModal />
+      <EditorHost />
       <OfflineDestinationPrompt />
       <ShortcutsModal />
       <Announcements />

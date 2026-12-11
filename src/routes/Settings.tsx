@@ -16,6 +16,7 @@ import {
   Minus,
   Palette,
   Plus,
+  Scissors,
   Server,
   ShieldCheck,
   SlidersHorizontal,
@@ -44,6 +45,8 @@ import { engine } from '@/audio/engine'
 import { isLocalProfile, useAuth } from '@/store/auth'
 import { MusicFoldersRows } from '@/components/LocalMusic'
 import { WidgetEditor } from '@/components/WidgetEditor'
+import { EditingSetup } from '@/components/edit/EditingSetup'
+import { useEditingAvailable } from '@/edit/center'
 import { forgetLocalLibrary } from '@/local/db'
 import {
   DEFAULT_SETTINGS,
@@ -109,6 +112,7 @@ export function Settings() {
   const [confirmServerExport, setConfirmServerExport] = useState(false)
   const toast = useToast()
   const importInput = useRef<HTMLInputElement>(null)
+  const canEditSongs = useEditingAvailable()
 
   const importSettings = async (file: File) => {
     try {
@@ -1004,6 +1008,20 @@ export function Settings() {
         </Row>
       </Panel>
 
+      {/* ---------------------------------------------------- song editing */}
+      {canEditSongs ? (
+        <Panel
+          title={t('Song editing')}
+          icon={<Scissors size={16} />}
+          description={
+            isLocalProfile(auth.activeProfile())
+              ? t('Edited songs are saved over their files in your music folders. The originals are kept here for a week.')
+              : t('Trim songs, cut parts out and change their details, then save them on your server. Only admins see this.')
+          }
+        >
+          <EditingSetup />
+        </Panel>
+      ) : null}
       {/* -------------------------------------------------------- custom css */}
       <Panel
         title={t("Custom CSS")}

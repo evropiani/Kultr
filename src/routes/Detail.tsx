@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Heart, ListPlus, Play, Shuffle, Sparkles } from 'lucide-react'
+import { Heart, ListPlus, Play, Scissors, Shuffle, Sparkles } from 'lucide-react'
 import type { Album, Artist, ArtistInfo, Song } from '@/api/types'
 import { getClient, maybeClient } from '@/api/subsonic'
 import { albumsByArtist, getAlbum, getArtist, songsByAlbum, songsByArtist } from '@/db'
@@ -17,6 +17,7 @@ import { usePlaylistPicker } from '@/components/AddToPlaylist'
 import { OfflineButton, RemoveOfflineButton } from '@/components/Offline'
 import { NotesAndTags, useCratePicker } from '@/components/Crates'
 import { Package } from 'lucide-react'
+import { canEditSong, useEditing } from '@/edit/center'
 import { t } from '@/i18n'
 
 /* ------------------------------------------------------------------- album -- */
@@ -42,6 +43,9 @@ export function AlbumPage() {
   )
 
   useEffect(() => setStarred(Boolean(data.album?.starred)), [data.album?.starred])
+
+  const admins = useEditing((state) => state.admins)
+  const editable = useMemo(() => data.songs.filter((song) => canEditSong(song, admins)), [data.songs, admins])
 
   const discs = useMemo(() => {
     const groups = new Map<number, Song[]>()
@@ -123,6 +127,12 @@ export function AlbumPage() {
               {t("Crate")}</button>
             <OfflineButton songs={data.songs} label={album.name} className="pill pill-lg" />
             <RemoveOfflineButton songs={data.songs} />
+            {editable.length ? (
+              <button className="pill pill-lg" onClick={() => useEditing.getState().editAlbum(album, data.songs)}>
+                <Scissors size={15} />
+                {t('Edit album…')}
+              </button>
+            ) : null}
           </div>
         </div>
       </header>

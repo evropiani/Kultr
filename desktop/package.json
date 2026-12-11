@@ -1,7 +1,7 @@
 {
   "name": "kultr-desktop",
   "productName": "Kultr",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "description": "Kultr for Windows and Linux: a music player for Navidrome, or for the music on your computer.",
   "author": "evropiani",
   "license": "MIT",
@@ -30,9 +30,15 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "editing.cjs",
       "build/icon.png",
       "app/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/cpu-features/**",
+      "!node_modules/buildcheck/**",
+      "!node_modules/nan/**",
+      "!node_modules/ssh2/lib/protocol/crypto/build/**",
+      "!node_modules/ssh2/lib/protocol/crypto/src/**"
     ],
     "artifactName": "Kultr-${version}-${os}-${arch}.${ext}",
     "win": {
@@ -108,7 +114,11 @@
         "repo": "Kultr",
         "releaseType": "release"
       }
-    ]
+    ],
+    "npmRebuild": false
   },
-  "desktopName": "kultr.desktop"
+  "desktopName": "kultr.desktop",
+  "dependencies": {
+    "ssh2": "1.17.0"
+  }
 }

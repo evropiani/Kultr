@@ -17,6 +17,7 @@ const fs = require('node:fs')
 const fsp = require('node:fs/promises')
 const http = require('node:http')
 const path = require('node:path')
+const { setupEditing } = require('./editing.cjs')
 
 const PORTS = [41814, 41815, 41816, 41817]
 const APP_DIR = path.join(__dirname, 'app')
@@ -438,6 +439,7 @@ function buildMenu() {
 app.whenReady().then(async () => {
   if (process.platform === 'win32') app.setAppUserModelId('cc.kultr.desktop')
   allowedRoots = loadFolders()
+  setupEditing({ resolveInside })
   try {
     await startServer()
   } catch (err) {

@@ -436,6 +436,11 @@ export async function getAnalysis(songId: string): Promise<TrackAnalysis | undef
 export async function putAnalysis(analysis: TrackAnalysis): Promise<void> {
   await (await db()).put('analysis', analysis)
 }
+/** Forget the analysis of songs whose sound changed (an edit cut them). */
+export async function deleteAnalyses(songIds: string[]): Promise<void> {
+  const tx = (await db()).transaction('analysis', 'readwrite')
+  await Promise.all([...songIds.map((id) => tx.store.delete(id)), tx.done])
+}
 export async function analysisCount(): Promise<number> {
   return (await db()).count('analysis')
 }

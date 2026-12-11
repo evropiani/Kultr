@@ -27,6 +27,9 @@ async function locate(song: Song): Promise<{ folder: MusicFolder; rel: string }>
   return { folder, rel: path.slice(slash + 1) }
 }
 
+/** The music folder a song on this computer is in, and its path inside it (for saving an edit). */
+export const localLocation = (song: Song): Promise<{ folder: MusicFolder; rel: string }> => locate(song)
+
 /** Something the player can play for a song on this computer. */
 export async function localPlayable(song: Song): Promise<{ url: string; objectUrl: string | null }> {
   const { folder, rel } = await locate(song)

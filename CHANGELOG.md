@@ -7,6 +7,36 @@ only fixed.
 
 ---
 
+## 1.17.0 — 2026-12-11
+
+### 2026-12-11 19:35 — Edit songs in the desktop app
+
+- **Edit songs.** In the Kultr app for Windows and Linux, a song's menu has
+  **Edit song…**: trim its start and end, cut parts out of the middle, and
+  change its title, artist, album, album artist, number, year, genre,
+  lyrics and cover. The waveform shows what stays; drag the handles, nudge
+  them by a tenth of a second, zoom in up to 16×, and **Hear it** plays a
+  few seconds around a cut as it will sound. **Edit album…** on an album
+  changes the album, album artist, year, genre and cover in every song at
+  once. MP3, FLAC, M4A (AAC and Apple Lossless), WAV and AIFF files can be
+  edited; Ogg and Opus can't.
+- **Original quality.** Nothing is re-encoded: MP3 and AAC are cut at the
+  nearest frame (a few hundredths of a second), FLAC and Apple Lossless at
+  the nearest block (about a tenth of a second), WAV and AIFF to the sample.
+- **Saved on your server.** Navidrome can't change music files itself, so
+  Kultr saves edited songs straight into the music folder over SFTP or
+  WebDAV, with a login you set up once in **Settings → Song editing** (your
+  seedbox's, for example), then asks Navidrome to scan. Only Navidrome
+  admins see any of this. The login stays on this computer, with the
+  password encrypted where the system allows it, and is never in a settings
+  export. With music on this computer, edits are saved over the files in
+  your music folders.
+- **A week to change your mind.** Before a song is saved over, its original
+  is kept on this computer for 7 days, listed in **Settings → Song
+  editing**, where **Put the original back** undoes an edit.
+- The web version doesn't have the editor: a browser can't open an SFTP
+  connection, and a seedbox's WebDAV doesn't take uploads from a web page.
+
 ## 1.16.0 — 2026-12-09
 
 ### 2026-12-09 17:51 — Announcements from kultr.cc
