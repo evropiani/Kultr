@@ -1,4 +1,4 @@
-import { compareVersions, fits, parseAnnouncements, waitingAnnouncements } from '@/lib/announcements'
+import { ANNOUNCEMENTS_URLS, compareVersions, fits, loadAnnouncements, parseAnnouncements, waitingAnnouncements } from '@/lib/announcements'
 
 let failures = 0
 function assert(name: string, cond: boolean, detail = '') {
@@ -65,5 +65,31 @@ const list = [
 ]
 assert('only b is left', JSON.stringify(waitingAnnouncements(list, new Set(['a']), 'Kultr', 'web', '1.16.0').map((a) => a.id)) === '["b"]')
 
-console.log(failures === 0 ? '\nALL ANNOUNCEMENT CHECKS PASSED\n' : `\n${failures} ANNOUNCEMENT CHECK(S) FAILED\n`)
-process.exit(failures === 0 ? 0 : 1)
+async function loading() {
+  console.log('\n== evropiani.com first, kultr.cc when it can\'t answer ==')
+  assert('evropiani.com is asked first', ANNOUNCEMENTS_URLS[0] === 'https://evropiani.com/announcements.json')
+  assert('kultr.cc is the fallback', ANNOUNCEMENTS_URLS[1] === 'https://kultr.cc/announcements.json')
+  const good = JSON.stringify({ announcements: [{ id: 'one', title: 'One' }] })
+  const answers: Record<string, () => { ok: boolean; text: () => Promise<string> }> = {
+    up: () => ({ ok: true, text: async () => good }),
+    down: () => { throw new TypeError('Failed to fetch') },
+    error: () => ({ ok: false, text: async () => 'Not found' }),
+    broken: () => ({ ok: true, text: async () => '<html>' }),
+  }
+  const asked: string[] = []
+  const get = async (url: string) => { asked.push(url); return answers[url]() }
+  let got = await loadAnnouncements(get, ['up', 'down'])
+  assert('the first one answers', got?.[0]?.id === 'one' && asked.join() === 'up', `-> ${asked}`)
+  for (const first of ['down', 'error', 'broken']) {
+    asked.length = 0
+    got = await loadAnnouncements(get, [first, 'up'])
+    assert(`after "${first}" the next one is asked`, got?.[0]?.id === 'one' && asked.join() === `${first},up`, `-> ${asked}`)
+  }
+  got = await loadAnnouncements(get, ['down', 'error', 'broken'])
+  assert('nothing when none works', got === null)
+}
+
+void loading().then(() => {
+  console.log(failures === 0 ? '\nALL ANNOUNCEMENT CHECKS PASSED\n' : `\n${failures} ANNOUNCEMENT CHECK(S) FAILED\n`)
+  process.exit(failures === 0 ? 0 : 1)
+})

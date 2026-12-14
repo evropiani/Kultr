@@ -7,6 +7,20 @@ only fixed.
 
 ---
 
+## 1.17.1 — 2026-12-14
+
+### 2026-12-14 13:30 — Kultr's new home: evropiani.com
+
+- **Announcements from evropiani.com.** Kultr now looks for its short
+  notes at evropiani.com, the new home of all the K apps, and still asks
+  kultr.cc when evropiani.com can't be reached. Nothing shows twice.
+- **No more Reddit.** The r/Kultr link is gone from Settings → Get in touch
+  and from the desktop app's Help menu. Questions and ideas are welcome on
+  Discord (@evropiani).
+- **Kultr in the browser** now also opens at evropiani.com/KultrWeb (sign
+  in once there). web.kultr.cc stays where it is, with your servers and
+  settings.
+
 ## 1.17.0 — 2026-12-11
 
 ### 2026-12-11 19:35 — Edit songs in the desktop app
@@ -429,7 +443,7 @@ Checked on the albums page with a track playing: pure-black pixels went from
 ### 2026-10-02 22:10 — r/Kultr in the app
 
 **Settings → About → Get in touch** now links the subreddit,
-[r/Kultr](https://www.reddit.com/r/Kultr/), beside the Discord handle, each
+r/Kultr, beside the Discord handle, each
 with its own mark. On a phone the two links move onto their own line under
 the description instead of squeezing it into a narrow column.
 
@@ -439,7 +453,7 @@ the description instead of squeezing it into a narrow column.
 
 ### 2026-09-30 07:00 — r/Kultr
 
-Kultr has a subreddit, [r/Kultr](https://www.reddit.com/r/Kultr/). The README
+Kultr has a subreddit, r/Kultr. The README
 links it next to Discord, both under the title and at the end.
 
 Documentation only; the app is unchanged.

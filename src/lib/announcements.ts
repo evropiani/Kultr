@@ -1,11 +1,44 @@
 /**
- * Announcements from kultr.cc/announcements.json: news for the people using
- * the K apps (a new app, an update worth getting) that reaches them without
- * an update. The format is described in ANNOUNCEMENTS.md in the
+ * Announcements from evropiani.com/announcements.json: news for the people
+ * using the K apps (a new app, an update worth getting) that reaches them
+ * without an update. The format is described in ANNOUNCEMENTS.md in the
  * Kultr_Website repository; every K app reads it the same way.
  */
 
-export const ANNOUNCEMENTS_URL = 'https://kultr.cc/announcements.json'
+/**
+ * Where the file is read, in order: evropiani.com, and kultr.cc when that
+ * can't answer. Both hold the same file with the same ids, so nothing shows
+ * twice.
+ */
+export const ANNOUNCEMENTS_URLS = ['https://evropiani.com/announcements.json', 'https://kultr.cc/announcements.json']
+
+/** The little of a fetch answer that `loadAnnouncements` needs. */
+export interface FileAnswer {
+  ok: boolean
+  text(): Promise<string>
+}
+
+/**
+ * The announcements from the first address that answers with a usable file.
+ * An address that can't be reached, answers with an error or sends something
+ * that isn't JSON is passed over for the next; null when none works.
+ */
+export async function loadAnnouncements(
+  get: (url: string) => Promise<FileAnswer> = (url) => fetch(url, { cache: 'no-store' }),
+  urls: readonly string[] = ANNOUNCEMENTS_URLS,
+): Promise<Announcement[] | null> {
+  for (const url of urls) {
+    try {
+      const response = await get(url)
+      if (!response.ok) continue
+      const all = parseAnnouncements(await response.text())
+      if (all) return all
+    } catch {
+      /* offline, or this address is down: try the next */
+    }
+  }
+  return null
+}
 
 export interface Announcement {
   /** Never reused: once closed, an id stays closed on that device, even if its text changes. */

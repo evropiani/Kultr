@@ -429,7 +429,6 @@ function buildMenu() {
       submenu: [
         { label: say('Kultr on GitHub', 'Kultr auf GitHub'), click: () => void shell.openExternal('https://github.com/evropiani/Kultr') },
         { label: say('Troubleshooting', 'Fehlerbehebung'), click: () => void shell.openExternal('https://github.com/evropiani/Kultr/blob/main/docs/TROUBLESHOOTING.md') },
-        { label: 'r/Kultr', click: () => void shell.openExternal('https://www.reddit.com/r/Kultr/') },
       ],
     },
   ]

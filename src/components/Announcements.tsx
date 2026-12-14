@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ANNOUNCEMENTS_URL, parseAnnouncements, waitingAnnouncements, type Announcement } from '@/lib/announcements'
+import { loadAnnouncements, waitingAnnouncements, type Announcement } from '@/lib/announcements'
 import { Modal } from './ui'
 import { t } from '@/i18n'
 
@@ -28,7 +28,7 @@ const platform = (): 'web' | 'desktop' =>
   (window as unknown as { kultrDesktop?: unknown }).kultrDesktop ? 'desktop' : 'web'
 
 /**
- * Announcements from kultr.cc for Kultr on the web or the desktop, one at a
+ * Announcements from evropiani.com for Kultr on the web or the desktop, one at a
  * time in a dialog. The file is read when Kultr opens and when it comes back
  * to the screen, at most every ten minutes. Closing one, or following its
  * link, keeps it closed in this browser; the next one follows. Offline, or
@@ -48,9 +48,7 @@ export function Announcements() {
       if (checkedAt.current && Date.now() - checkedAt.current < EVERY_MS) return
       checking.current = true
       try {
-        const response = await fetch(ANNOUNCEMENTS_URL, { cache: 'no-store' })
-        if (!response.ok) return
-        const all = parseAnnouncements(await response.text())
+        const all = await loadAnnouncements()
         if (!all) return
         checkedAt.current = Date.now()
         setWaiting(waitingAnnouncements(all, readClosed(), 'Kultr', platform(), __KULTR_VERSION__))

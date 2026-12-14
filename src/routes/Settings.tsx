@@ -67,7 +67,7 @@ import {
 import { useToast, useUi } from '@/store/ui'
 import { Modal, Row, Section, Segmented, SliderRow, Spinner, Switch } from '@/components/ui'
 import { useFlip } from '@/lib/motion'
-import { DiscordIcon, RedditIcon } from '@/components/icons'
+import { DiscordIcon } from '@/components/icons'
 import { locale, t, type Language } from '@/i18n'
 
 /**
@@ -1150,9 +1150,6 @@ export function Settings() {
         </Row>
         <Row label={t("Get in touch")} hint={t("Questions, ideas, or something broken.")} wrap>
           <div className="row__links">
-            <a className="pill" href="https://www.reddit.com/r/Kultr/" target="_blank" rel="noreferrer">
-              <RedditIcon size={14} />
-              {t("r/Kultr")}</a>
             <a
               className="pill"
               href="https://discord.com/users/319246364246540288"
