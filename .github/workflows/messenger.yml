@@ -1,0 +1,63 @@
+name: Messenger
+
+# Tests the messenger behind Play on device (relay/) and, on main, puts it
+# online at Cloudflare. Needs two repository secrets: CLOUDFLARE_API_TOKEN
+# (made from the "Edit Cloudflare Workers" template) and CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  push:
+    branches: ['**']
+    paths: ['relay/**', '.github/workflows/messenger.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: messenger-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: relay
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: relay/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  deploy:
+    name: Put online
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: relay/package-lock.json
+      - name: Check the secrets are there
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::The secret CLOUDFLARE_API_TOKEN is missing"; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::The secret CLOUDFLARE_ACCOUNT_ID is missing"; exit 1; }
+      - run: npm ci --no-audit --no-fund
+      - run: npx wrangler deploy

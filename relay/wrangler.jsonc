@@ -1,0 +1,19 @@
+{
+  // Kultr's messenger on Cloudflare Workers (free plan). See README.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kultr-messenger",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Nothing about who connects is written down.
+  "observability": { "enabled": false },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // New connections per address, so one visitor can't use up the day's allowance.
+  "ratelimits": [
+    { "name": "CONNECTS", "namespace_id": "4180", "simple": { "limit": 40, "period": 60 } }
+  ]
+}
