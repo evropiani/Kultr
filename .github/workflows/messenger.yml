@@ -61,3 +61,5 @@ jobs:
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::The secret CLOUDFLARE_ACCOUNT_ID is missing"; exit 1; }
       - run: npm ci --no-audit --no-fund
       - run: npx wrangler deploy
+      - name: Check that it answers
+        run: node test/online.mjs
