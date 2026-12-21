@@ -7,6 +7,15 @@ only fixed.
 
 ---
 
+## 1.18.2 — 2026-12-21
+
+### 2026-12-21 22:45 — Play on device keeps its remote control
+
+- **The queue stays up to date.** Playing and pausing again about two and a
+  half seconds later could make a connected device look gone for a moment. The
+  device controlling the music then stopped hearing about changes to the
+  queue. The same fix comes with Kultr 2.4.1 for iPhone and 2.5.1 for Android.
+
 ## 1.18.1 — 2026-12-21
 
 ### 2026-12-21 21:16 — Play on device between two accounts

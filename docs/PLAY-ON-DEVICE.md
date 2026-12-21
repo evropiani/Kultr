@@ -162,7 +162,9 @@ With the message key (`g`):
   with `ask: true`; whoever hears that answers with their own `hello` and
   `state`. `pub` is a P-256 key for this session. `lib` is `n` when the group
   was found through the Navidrome account: then song ids mean the same on
-  both. A device that doesn't answer a `hello` within 2.5 seconds is asleep.
+  both. A device that doesn't answer a `hello` within 2.5 seconds is asleep
+  and leaves the list; if it was watching, it still hears of the queue until
+  its connection is gone, because it may only be slow.
 - `state` `{p, i, total, pos, dur, vol?, shuffle, karousel, repeat, src,
   song?}`: what the device is playing, sent to everyone when it changes. `p`
   is `playing`, `paused`, `loading` or `idle`; `i` the place in the queue of

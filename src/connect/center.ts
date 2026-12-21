@@ -429,7 +429,10 @@ async function meet(with_: Group, mine: number): Promise<void> {
     message: (from, sealed) => {
       inbox = inbox.then(() => receive(from, sealed)).catch((err) => console.warn('[kultr] a message from another device failed', err))
     },
-    left: (connection) => gone(connection),
+    left: (connection) => {
+      watchers.delete(connection)
+      gone(connection)
+    },
     down: () => {
       if (now().phase === 'ready') show({ phase: 'offline' })
     },
@@ -445,16 +448,18 @@ function greet(askBack: boolean, to?: string): void {
 export function lookAround(): void {
   if (now().phase !== 'ready') return
   const before = new Map(now().devices.map((device) => [device.id, device.session]))
-  answered.clear()
+  const look = ++looks
   greet(true)
   window.setTimeout(() => {
     for (const [id, session] of before) {
       const device = now().devices.find((entry) => entry.id === id)
-      if (device && device.session === session && !answered.has(id)) gone(device.connection)
+      if (device && device.session === session && (answered.get(id) ?? 0) < look) gone(device.connection)
     }
   }, ANSWER_MS)
 }
-const answered = new Set<string>()
+/** How often this device has looked around, and the last look each device answered. */
+let looks = 0
+const answered = new Map<string, number>()
 
 async function receive(from: string, sealed: string): Promise<void> {
   const reader = me
@@ -518,7 +523,7 @@ function patchDevice(id: string, patch: Partial<Device>): void {
 }
 
 function heardHello(connection: string, hello: Hello): void {
-  answered.add(hello.id)
+  answered.set(hello.id, looks)
   const old = now().devices.find((device) => device.id === hello.id)
   const device: Device = {
     id: hello.id,
@@ -554,8 +559,8 @@ function remember(device: Known): void {
 
 let graceTimer = 0
 
+/** Off the list. One that was only slow to answer still hears of changes. */
 function gone(connection: string): void {
-  watchers.delete(connection)
   const device = now().devices.find((entry) => entry.connection === connection)
   if (!device) return
   show((state) => ({ devices: state.devices.filter((entry) => entry.connection !== connection) }))
