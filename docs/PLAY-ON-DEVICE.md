@@ -164,10 +164,11 @@ With the message key (`g`):
   was found through the Navidrome account: then song ids mean the same on
   both. A device that doesn't answer a `hello` within 2.5 seconds is asleep.
 - `state` `{p, i, total, pos, dur, vol?, shuffle, karousel, repeat, src,
-  song}`: what the device is playing, sent to everyone when it changes. `p`
+  song?}`: what the device is playing, sent to everyone when it changes. `p`
   is `playing`, `paused`, `loading` or `idle`; `i` the place in the queue of
   `total` songs; `pos` and `dur` milliseconds; `vol` 0 to 100, absent when it
-  can't be changed; `repeat` `off`, `all` or `one`; `src` the queue's name.
+  can't be changed; `repeat` `off`, `all` or `one`; `src` the queue's name;
+  `song` absent or null when nothing is loaded.
 - `watch` `{on}`: the sender shows this device's queue and wants to hear of
   changes to it.
 - `queue` `{from, total, i, songs}`: the queue, or of one longer than 500 the

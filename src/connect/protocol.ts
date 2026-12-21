@@ -64,7 +64,8 @@ export interface DeviceState extends Base {
   karousel: boolean
   repeat: RepeatMode
   src: string
-  song: SongRef | null
+  /** Absent (or null) when nothing is loaded. */
+  song?: SongRef | null
 }
 
 export interface QueueMessage extends Base {
@@ -264,7 +265,7 @@ export function readMessage<T extends GroupMessage | LinkMessage>(value: unknown
       case 'ask':
         return has('id', 'name', 'os', 'pub')
       case 'state':
-        return has('p', 'repeat', 'src') && counts('i', 'total', 'pos', 'dur') && (message.song === null || isRef(message.song))
+        return has('p', 'repeat', 'src') && counts('i', 'total', 'pos', 'dur') && (message.song == null || isRef(message.song))
       case 'queue':
         return counts('from', 'total', 'i') && songs()
       case 'watch':
