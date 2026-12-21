@@ -7,6 +7,27 @@ only fixed.
 
 ---
 
+## 1.18.0 — 2026-12-21
+
+### 2026-12-21 21:30 — Play on device
+
+- **Play on one device, control it from another.** Click the new devices
+  button next to the volume and pick a device: the music carries on there
+  from the same second, with the same queue, and this Kultr becomes its
+  remote control for play, pause, skip, seek, volume and the queue. Pick
+  **This device** to bring it back. It works between Kultr in the browser, on
+  Windows and Linux, on the iPhone and on Android, at home or away.
+- **Linking.** Turn **Play on device** on once on each device. Devices with
+  the same Navidrome account find each other, and a new one is allowed once
+  on a device you already use. Any other device links with a code. **Settings
+  → Play on device** lists them, and removes them.
+- **Private.** Your devices talk through Kultr's own messenger at Cloudflare.
+  What they say is encrypted, so only your devices can read it; your music
+  and your server's password never go through it. How it works, and what it
+  can't do, is in [docs/PLAY-ON-DEVICE.md](docs/PLAY-ON-DEVICE.md).
+- The button for Chromecast and AirPlay is now called **Cast to a TV or
+  speaker**.
+
 ## 1.17.1 — 2026-12-14
 
 ### 2026-12-14 13:30 — Kultr's new home: evropiani.com

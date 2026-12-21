@@ -408,7 +408,13 @@ export class SubsonicClient {
 
   // -------------------------------------------------------------- playlists --
 
+  /** The playlists people made. The one Kultr keeps for Play on device is left out. */
   async getPlaylists(): Promise<Playlist[]> {
+    return (await this.getEveryPlaylist()).filter((playlist) => !playlist.comment?.startsWith('kultr-link:'))
+  }
+
+  /** Every playlist, Kultr's own included (see src/connect/serverLink.ts). */
+  async getEveryPlaylist(): Promise<Playlist[]> {
     const res = await this.request<{ playlists?: { playlist?: Playlist[] } }>('getPlaylists')
     return res.playlists?.playlist ?? []
   }

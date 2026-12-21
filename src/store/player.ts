@@ -11,6 +11,7 @@ import { calmestFirst as orderCalmestFirst, needsAnalysis, stationName, stationP
 import { stationPool } from '@/lib/stationLibrary'
 import { settings, useSettings } from './settings'
 import { useToast } from './ui'
+import { remote } from '@/connect/remote'
 import { t } from '@/i18n'
 
 export type RepeatMode = 'off' | 'all' | 'one'
@@ -90,9 +91,17 @@ export interface PlayerState {
   endStation: () => void
   /** Mix into the next track now, as InjeKt would at the end of this one. False when there is none. */
   mixNow: () => Promise<boolean>
+  /** Take over a queue exactly as it was playing on another device (Play on device). */
+  takeOver: (queue: { songs: Song[]; index: number; position: number; play: boolean; source: string; repeat: RepeatMode }) => Promise<void>
   restoreSession: () => Promise<void>
   init: () => void
 }
+
+/**
+ * Where playback is, in seconds: this device's own, or, while Kultr is the
+ * remote control for another device, that one's.
+ */
+export const playbackTime = (): number => remote.player?.time() ?? engine.currentTime
 
 let scrobbledFor: string | null = null
 let nowPlayingFor: string | null = null
@@ -116,7 +125,8 @@ function persistSession(): void {
   if (saveTimer) return
   saveTimer = window.setTimeout(() => {
     saveTimer = 0
-    if (restoring) return
+    // While another device plays, the queue shown is that device's.
+    if (restoring || remote.player) return
     const state = usePlayer.getState()
     try {
       const payload: SavedSession = {
@@ -172,7 +182,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
   currentPlan() {
     const { lastPlan } = get()
-    if (!lastPlan) return null
+    if (!lastPlan || remote.player) return null
     return lastPlan.fromId && lastPlan.fromId === get().current()?.id ? lastPlan.plan : null
   },
 
@@ -196,10 +206,12 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
     engine.attach({
       onState: (playback) => {
+        if (remote.player) return
         set({ playback })
         updateMediaSessionState(playback)
       },
       onTime: (currentTime, duration) => {
+        if (remote.player) return
         const now = performance.now()
         trackListening(currentTime, duration)
         if (now - timeThrottle < 240) return
@@ -283,6 +295,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
   async playNow(songs, startIndex = 0, source = '') {
     if (!songs.length) return
+    if (remote.player) return remote.player.start(songs, startIndex, source)
     get().init()
     // Other music: whatever station was playing ends.
     if (!startingStation && get().station) set({ station: null })
@@ -306,12 +319,14 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   async toggle() {
+    if (remote.player) return remote.player.toggle()
     get().init()
     ranOut = false
     await engine.toggle()
   },
 
   async next(manual = true) {
+    if (remote.player) return remote.player.next()
     const state = get()
     if (!state.queue.length) return
 
@@ -347,6 +362,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   async previous() {
+    if (remote.player) return remote.player.previous()
     const state = get()
     if (!state.queue.length) return
     // Standard behaviour: restart the track unless we are near the beginning.
@@ -363,17 +379,20 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   seek(seconds) {
+    if (remote.player) return remote.player.seek(seconds)
     lastMediaTime = null
     engine.seek(seconds)
     set({ currentTime: seconds })
   },
 
   setVolume(volume) {
+    if (remote.player) return remote.player.setVolume(volume)
     settings().merge({ volume, muted: volume === 0 ? settings().muted : false })
     engine.setVolume(settings().muted ? 0 : volume)
   },
 
   toggleMute() {
+    if (remote.player) return remote.player.setVolume(remote.player.volume() > 0 ? 0 : 0.5)
     const muted = !settings().muted
     settings().set('muted', muted)
     engine.setVolume(muted ? 0 : settings().volume)
@@ -398,6 +417,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   cycleShuffle() {
+    if (remote.player) return remote.player.cycleShuffle()
     const next: ShuffleMode = { off: 'shuffle', shuffle: 'karousel', karousel: 'off' }[
       shuffleModeOf(get().shuffle, settings().injektAutoQueue)
     ] as ShuffleMode
@@ -422,6 +442,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   cycleRepeat() {
+    if (remote.player) return remote.player.cycleRepeat()
     const order: RepeatMode[] = ['off', 'all', 'one']
     const next = order[(order.indexOf(get().repeat) + 1) % order.length]
     if (get().repeat === 'off' && settings().injektAutoQueue) {
@@ -432,6 +453,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   async jumpTo(index) {
+    if (remote.player) return remote.player.jumpTo(index)
     const state = get()
     if (index < 0 || index >= state.queue.length) return
     set({ index, transition: null })
@@ -447,14 +469,17 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       void get().playNow(songs, 0, t('Queue'))
       return
     }
-    const queue = [...state.queue]
-    // What you add yourself goes ahead of what Karousel added to keep going.
-    const karouselFrom = queue.findIndex((song, i) => i > state.index && song.kultrKarousel)
-    if (position === 'next') queue.splice(state.index + 1, 0, ...songs)
-    else if (karouselFrom >= 0) queue.splice(karouselFrom, 0, ...songs)
-    else queue.push(...songs)
-    set({ queue })
-    engine.clearPendingTransition()
+    if (remote.player) remote.player.add(songs, position)
+    else {
+      const queue = [...state.queue]
+      // What you add yourself goes ahead of what Karousel added to keep going.
+      const karouselFrom = queue.findIndex((song, i) => i > state.index && song.kultrKarousel)
+      if (position === 'next') queue.splice(state.index + 1, 0, ...songs)
+      else if (karouselFrom >= 0) queue.splice(karouselFrom, 0, ...songs)
+      else queue.push(...songs)
+      set({ queue })
+      engine.clearPendingTransition()
+    }
     useToast
       .getState()
       .show(
@@ -469,6 +494,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const state = get()
     if (index < 0 || index >= state.queue.length) return
     if (index === state.index) return
+    if (remote.player) return remote.player.removeAt(index)
     const queue = state.queue.filter((_, i) => i !== index)
     set({ queue, index: index < state.index ? state.index - 1 : state.index })
     engine.clearPendingTransition()
@@ -479,6 +505,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (from === to || from < 0 || to < 0 || from >= state.queue.length || to >= state.queue.length) {
       return
     }
+    if (remote.player) return remote.player.move(from, to)
     const queue = [...state.queue]
     const [moved] = queue.splice(from, 1)
     queue.splice(to, 0, moved)
@@ -491,6 +518,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   clearQueue() {
+    if (remote.player) return remote.player.clear()
     const state = get()
     const current = state.queue[state.index]
     set({ queue: current ? [current] : [], index: current ? 0 : -1, unshuffled: null })
@@ -516,7 +544,12 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     stationPoolCache = { id: station.id, pool }
     const first = pool[Math.floor(Math.random() * pool.length)]
-    const rest = stationPicks(pool, first[1], await recentlyPlayed(), new Set([first[0].id]), 4)
+    // Another device gets a long mix at once: the station itself stays here.
+    const rest = stationPicks(pool, first[1], await recentlyPlayed(), new Set([first[0].id]), remote.player ? 40 : 4)
+    if (remote.player) {
+      remote.player.start([first[0], ...rest], 0, t("Station: %@", stationName(station)))
+      return true
+    }
     const songs = [first[0], ...rest.map((song) => ({ ...song, kultrKarousel: true }))]
     startingStation = true
     try {
@@ -566,6 +599,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   async mixNow() {
     const state = get()
     if (!state.peekNext()) return false
+    if (remote.player) {
+      remote.player.mix()
+      return true
+    }
     if (engine.mixNow()) return true
     // Not planned yet: a short crossfade instead of a cut.
     const nextIdx = state.index + 1
@@ -573,6 +610,32 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     await engine.skipTo(state.queue[nextIdx], { fade: Math.max(3, Math.min(8, settings().crossfadeSeconds || 6)) })
     onTrackStarted(get())
     return true
+  },
+
+  async takeOver({ songs, index, position, play, source, repeat }) {
+    get().init()
+    set({
+      queue: songs,
+      index: Math.max(0, Math.min(index, songs.length - 1)),
+      unshuffled: null,
+      shuffle: false,
+      repeat,
+      source,
+      station: null,
+      transition: null,
+      currentTime: position,
+    })
+    const song = get().current()
+    if (!song) return
+    await engine.play(song, { startAt: position, autoplay: play })
+    set({ currentTime: position, duration: song.duration ?? 0 })
+    if (play) onTrackStarted(get())
+    else {
+      listenedSeconds = 0
+      lastMediaTime = null
+      scrobbledFor = null
+      setMediaSessionMetadata(song)
+    }
   },
 
   async restoreSession() {
@@ -935,8 +998,8 @@ function setupMediaSession(get: () => PlayerState): void {
         if (typeof details.seekTime === 'number') get().seek(details.seekTime)
       },
     ],
-    ['seekbackward', (details) => get().seek(Math.max(0, engine.currentTime - (details.seekOffset ?? 10)))],
-    ['seekforward', (details) => get().seek(engine.currentTime + (details.seekOffset ?? 10))],
+    ['seekbackward', (details) => get().seek(Math.max(0, playbackTime() - (details.seekOffset ?? 10)))],
+    ['seekforward', (details) => get().seek(playbackTime() + (details.seekOffset ?? 10))],
   ]
   for (const [action, handler] of handlers) {
     try {

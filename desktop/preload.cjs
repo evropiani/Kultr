@@ -21,6 +21,7 @@ const base = `http://127.0.0.1:${info.port}`
 contextBridge.exposeInMainWorld('kultrDesktop', {
   version: info.version,
   platform: info.platform,
+  hostname: info.hostname,
   pickFolder: () => ipcRenderer.invoke('kultr:pick-folder'),
   forgetFolder: (root) => ipcRenderer.invoke('kultr:forget-folder', root),
   listFiles: (root, extensions) => ipcRenderer.invoke('kultr:list-files', root, extensions),

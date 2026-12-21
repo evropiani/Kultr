@@ -25,6 +25,8 @@ import { Recap } from '@/routes/Recap'
 import { UpdateLog, WhatsNew } from '@/components/WhatsNew'
 import { Announcements } from '@/components/Announcements'
 import { Welcome } from '@/components/Welcome'
+import { AllowDevice, DevicesSheet } from '@/components/Devices'
+import { startDevices } from '@/connect/center'
 import { CratePickerModal } from '@/components/Crates'
 import { EditorHost } from '@/components/edit/EditorHost'
 import { CratePage, Crates } from '@/routes/Crates'
@@ -160,6 +162,7 @@ function useBootstrap(): void {
       void useOffline.getState().refresh()
       usePlayer.getState().init()
       await usePlayer.getState().restoreSession()
+      startDevices()
       if (!connected) return
 
       await useSync.getState().refreshState()
@@ -343,6 +346,8 @@ export function App() {
       <EditorHost />
       <OfflineDestinationPrompt />
       <ShortcutsModal />
+      <DevicesSheet />
+      <AllowDevice />
       <Announcements />
       <DropZone />
       <Toasts />

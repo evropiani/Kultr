@@ -1,0 +1,171 @@
+/**
+ * The locks behind Play on device. Everything the devices tell each other is
+ * encrypted here before the messenger gets it, with keys it never sees. The
+ * same in Kultr for iOS and Android; docs/PLAY-ON-DEVICE.md has the details
+ * and tests/connect.test.ts the values all three have to arrive at.
+ */
+
+/** Bytes in memory of their own, as WebCrypto's types want them. */
+export type Bytes = Uint8Array<ArrayBuffer>
+
+const text = new TextEncoder()
+const plain = new TextDecoder()
+
+export const utf8 = (value: string): Bytes => text.encode(value) as Bytes
+
+export const randomBytes = (count: number): Bytes => crypto.getRandomValues(new Uint8Array(count))
+
+/** Whether this page can encrypt: browsers only offer it over HTTPS or on localhost. */
+export const canEncrypt = (): boolean => typeof crypto !== 'undefined' && Boolean(crypto.subtle)
+
+export function toBase64url(bytes: Uint8Array): string {
+  let binary = ''
+  // In pieces: a whole queue is more arguments than a call takes.
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+export function fromBase64url(value: string): Bytes {
+  if (!/^[A-Za-z0-9_-]*$/.test(value)) throw new Error('not base64url')
+  const binary = atob(value.replace(/-/g, '+').replace(/_/g, '/'))
+  const out = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i)
+  return out
+}
+
+export function joined(...parts: Uint8Array[]): Bytes {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
+  let at = 0
+  for (const part of parts) {
+    out.set(part, at)
+    at += part.length
+  }
+  return out
+}
+
+export async function hkdf(secret: Bytes, info: string, salt: Bytes = new Uint8Array(0)): Promise<Bytes> {
+  const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits'])
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: utf8(info) }, key, 256))
+}
+
+const aesKey = (raw: Bytes) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt'])
+
+async function encrypt(key: CryptoKey, value: Bytes, context: string, nonce = randomBytes(12)): Promise<Bytes> {
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: utf8(context) }, key, value)
+  return joined(nonce, new Uint8Array(sealed))
+}
+
+async function decrypt(key: CryptoKey, value: Bytes, context: string): Promise<Bytes> {
+  if (value.length < 28) throw new Error('too short')
+  const opened = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: value.slice(0, 12), additionalData: utf8(context) }, key, value.slice(12))
+  return new Uint8Array(opened)
+}
+
+/**
+ * One of a room's two locks: `g` is the group's own talk, and `l` is how a
+ * device that isn't in the group yet asks to be let in.
+ */
+export class Lock {
+  private constructor(
+    private readonly kind: 'g' | 'l',
+    private readonly room: string,
+    private readonly key: CryptoKey,
+  ) {}
+
+  static async group(secret: Bytes): Promise<Lock> {
+    return new Lock('g', await roomOf(secret), await aesKey(await hkdf(secret, 'kultr/messages/1')))
+  }
+
+  static async link(room: string, linkKey: Bytes): Promise<Lock> {
+    return new Lock('l', room, await aesKey(await hkdf(linkKey, 'kultr/link/1')))
+  }
+
+  /** Whether `message` was locked with this kind of lock. */
+  fits(message: string): boolean {
+    return message.startsWith(this.kind)
+  }
+
+  async seal(value: unknown, nonce?: Bytes): Promise<string> {
+    return this.kind + toBase64url(await encrypt(this.key, utf8(JSON.stringify(value)), `${this.kind}:${this.room}`, nonce))
+  }
+
+  /** What was sealed, or null when it was not made with this key. */
+  async open(message: string): Promise<unknown> {
+    if (!this.fits(message)) return null
+    try {
+      return JSON.parse(plain.decode(await decrypt(this.key, fromBase64url(message.slice(1)), `${this.kind}:${this.room}`)))
+    } catch {
+      return null
+    }
+  }
+}
+
+/** The room a group meets in, worked out from its secret. */
+export const roomOf = async (secret: Bytes): Promise<string> => toBase64url(await hkdf(secret, 'kultr/room/1'))
+
+// ---------------------------------------------------------- letting one in --
+
+export interface KeyPair {
+  /** The public half, 65 bytes, as base64url. */
+  pub: string
+  key: CryptoKey
+}
+
+const CURVE = { name: 'ECDH', namedCurve: 'P-256' } as const
+
+export async function newKeyPair(): Promise<KeyPair> {
+  const pair = await crypto.subtle.generateKey(CURVE, false, ['deriveBits'])
+  return { pub: toBase64url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), key: pair.privateKey }
+}
+
+/** The key two devices share: `asker` and `giver` are their public halves, in that order on both sides. */
+async function sharedKey(mine: CryptoKey, theirs: string, asker: string, giver: string): Promise<CryptoKey> {
+  const pub = await crypto.subtle.importKey('raw', fromBase64url(theirs), CURVE, false, [])
+  const secret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: pub }, mine, 256))
+  return aesKey(await hkdf(secret, 'kultr/allow/1', joined(fromBase64url(asker), fromBase64url(giver))))
+}
+
+/** Something only the device `id` with the public key `asker` can open. */
+export async function boxFor(id: string, asker: string, value: unknown): Promise<{ pub: string; box: string }> {
+  const mine = await newKeyPair()
+  const key = await sharedKey(mine.key, asker, asker, mine.pub)
+  return { pub: mine.pub, box: toBase64url(await encrypt(key, utf8(JSON.stringify(value)), `allow:${id}`)) }
+}
+
+export async function openBox(id: string, mine: KeyPair, giver: string, box: string): Promise<unknown> {
+  const key = await sharedKey(mine.key, giver, mine.pub, giver)
+  return JSON.parse(plain.decode(await decrypt(key, fromBase64url(box), `allow:${id}`)))
+}
+
+/** Four digits both screens show while a device asks to be let in, so you can see it is the same one. */
+export async function checkNumber(pub: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', fromBase64url(pub)))
+  return String(((digest[0] << 16) | (digest[1] << 8) | digest[2]) % 10000).padStart(4, '0')
+}
+
+// ------------------------------------------------------------------- codes --
+
+/** Letters and digits that can't be mistaken for one another. */
+export const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+export const CODE_LENGTH = 12
+
+export function newCode(): string {
+  // 32 letters: five bits of each byte, every letter equally likely.
+  return Array.from(randomBytes(CODE_LENGTH), (byte) => CODE_ALPHABET[byte & 31]).join('')
+}
+
+/** K7QM-2XPD-9FTA */
+export const showCode = (code: string): string => code.replace(/(.{4})(?=.)/g, '$1-')
+
+/** What was typed, as a code, or null when it isn't one yet. */
+export function readCode(typed: string): string | null {
+  const code = typed.toUpperCase().replace(/[\s-]/g, '')
+  return code.length === CODE_LENGTH && [...code].every((letter) => CODE_ALPHABET.includes(letter)) ? code : null
+}
+
+/** The room a code opens and its key. Slow on purpose, so codes can't be tried out in bulk. */
+export async function linkOfCode(code: string): Promise<{ room: string; linkKey: Bytes }> {
+  const key = await crypto.subtle.importKey('raw', utf8(code), 'PBKDF2', false, ['deriveBits'])
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf8('kultr/code/1'), iterations: 300_000 }, key, 512))
+  return { room: toBase64url(bits.slice(0, 32)), linkKey: bits.slice(32) }
+}

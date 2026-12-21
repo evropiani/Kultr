@@ -12,11 +12,10 @@ import {
   Sparkles,
 } from 'lucide-react'
 import type { Song } from '@/api/types'
-import { engine } from '@/audio/engine'
 import { artUrl } from '@/lib/artwork'
 import { toggleStarSong } from '@/lib/actions'
 import { formatTime } from '@/lib/format'
-import { usePlayer } from '@/store/player'
+import { playbackTime, usePlayer } from '@/store/player'
 import { useSettings } from '@/store/settings'
 import { useUi } from '@/store/ui'
 import { usePresence, useSlidingIndicator } from '@/lib/motion'
@@ -25,6 +24,8 @@ import { Scrubber, overlapRegion } from './Scrubber'
 import { Lyrics } from './Lyrics'
 import { InjektPanel } from './InjektPanel'
 import { CastButton } from './Cast'
+import { DevicesButton, PlayingOn, useControlled } from './Devices'
+import { useKarouselShown } from '@/connect/shown'
 import { RepeatButton, ShuffleButton } from './ModeButtons'
 import { KAROUSEL_ADDED, KAROUSEL_WAITING, KarouselHeading } from './KarouselHeading'
 import { NextButton } from './NextButton'
@@ -34,7 +35,6 @@ import { t } from '@/i18n'
 
 type Tab = 'queue' | 'lyrics' | 'injekt'
 
-const getEngineTime = () => engine.currentTime
 
 export function NowPlaying() {
   const open = useUi((state) => state.nowPlayingOpen)
@@ -49,7 +49,9 @@ export function NowPlaying() {
     showPlayerPanel,
   } = useSettings()
   const setSetting = useSettings((state) => state.set)
-  const [tab, setTab] = useState<Tab>('queue')
+  const [picked, setTab] = useState<Tab>('queue')
+  const controlled = useControlled()
+  const tab = controlled && picked === 'injekt' ? 'queue' : picked
   const [starred, setStarred] = useState(Boolean(song?.starred))
   // The full player stays open across tracks; the heart has to follow them.
   useEffect(() => setStarred(Boolean(song?.starred)), [song?.id, song?.starred])
@@ -85,7 +87,8 @@ export function NowPlaying() {
   const tabs: { id: Tab; label: string; hidden?: boolean }[] = [
     { id: 'queue', label: t("Up next") },
     { id: 'lyrics', label: t("Lyrics"), hidden: !showLyrics },
-    { id: 'injekt', label: t("InjeKt") },
+    // The mix is planned on the device that plays.
+    { id: 'injekt', label: t("InjeKt"), hidden: Boolean(controlled) },
   ]
 
   return (
@@ -102,20 +105,23 @@ export function NowPlaying() {
             {player.transition.plan.label}
           </span>
         ) : null}
-        <button
-          className="pill"
-          data-active={injektEnabled}
-          aria-pressed={injektEnabled}
-          title={
-            injektEnabled
-              ? t("InjeKt is on — transitions are beat-matched and key-aware")
-              : t("InjeKt is off — plain crossfade between tracks")
-          }
-          onClick={() => setSetting('injektEnabled', !injektEnabled)}
-        >
-          <Sparkles size={13} />
-          {t("InjeKt %@", injektEnabled ? t("on") : t("off"))}
-        </button>
+        <PlayingOn />
+        {controlled ? null : (
+          <button
+            className="pill"
+            data-active={injektEnabled}
+            aria-pressed={injektEnabled}
+            title={
+              injektEnabled
+                ? t("InjeKt is on — transitions are beat-matched and key-aware")
+                : t("InjeKt is off — plain crossfade between tracks")
+            }
+            onClick={() => setSetting('injektEnabled', !injektEnabled)}
+          >
+            <Sparkles size={13} />
+            {t("InjeKt %@", injektEnabled ? t("on") : t("off"))}
+          </button>
+        )}
         <button
           className="iconbtn"
           aria-label={showPlayerPanel ? t("Hide the side panel") : t("Show the side panel")}
@@ -175,7 +181,7 @@ export function NowPlaying() {
 
           <div className="npv__controls">
             <Scrubber
-              getTime={getEngineTime}
+              getTime={playbackTime}
               duration={duration}
               onSeek={player.seek}
               overlap={overlap}
@@ -214,7 +220,8 @@ export function NowPlaying() {
               <div className="npv__side">
                 <NextButton size={24} label={t("Next")} />
                 <RepeatButton size={18} />
-                <CastButton size={18} />
+                {controlled ? null : <CastButton size={18} />}
+                <DevicesButton size={18} />
               </div>
             </div>
           </div>
@@ -258,7 +265,7 @@ export function NowPlaying() {
 
 function UpNext() {
   const player = usePlayer()
-  const karousel = useSettings((state) => state.injektAutoQueue)
+  const karousel = useKarouselShown()
   const upcoming = player.queue.slice(player.index + 1, player.index + 40)
   // What Karousel added goes under its own heading.
   const split = upcoming.findIndex((song) => song.kultrKarousel)

@@ -5,7 +5,7 @@ import { createPlaylistWith } from '@/lib/actions'
 import { artUrl } from '@/lib/artwork'
 import { formatCount, formatTime } from '@/lib/format'
 import { usePlayer } from '@/store/player'
-import { useSettings } from '@/store/settings'
+import { useKarouselShown } from '@/connect/shown'
 import { useUi } from '@/store/ui'
 import { useDismiss } from '@/lib/hooks'
 import { usePresence } from '@/lib/motion'
@@ -18,7 +18,7 @@ export function QueuePanel() {
   const open = useUi((state) => state.queueOpen)
   const setQueue = useUi((state) => state.setQueue)
   const player = usePlayer()
-  const karousel = useSettings((state) => state.injektAutoQueue)
+  const karousel = useKarouselShown()
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
   const ref = useDismiss<HTMLElement>(open, () => setQueue(false))

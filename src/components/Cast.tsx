@@ -26,10 +26,10 @@ export function CastButton({ size = 17 }: { size?: number }) {
   if (kind === 'none') return null
 
   const label = state.connected
-    ? t('Playing on another device')
+    ? t('Playing on a TV or speaker')
     : state.available
-      ? t('Play on another device')
-      : t('No devices found yet')
+      ? t('Cast to a TV or speaker')
+      : t('No TV or speaker found yet')
 
   return (
     <button

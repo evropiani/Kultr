@@ -1820,6 +1820,137 @@
   background: var(--line);
 }
 
+/* ------------------------------------------------------------ play on device */
+
+.devices__button {
+  position: relative;
+}
+/* Music is playing on another device. */
+.devices__button[data-elsewhere='true']::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.devices__on {
+  flex: none;
+  min-width: 0;
+  max-width: 220px;
+  cursor: pointer;
+}
+.devices__on span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.devices__on[data-compact='true'] {
+  max-width: 130px;
+}
+.devices__list {
+  display: grid;
+  gap: 4px;
+  margin: 0 -8px;
+}
+.devices__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+  padding: 8px 14px;
+  border-radius: var(--r-md);
+  color: var(--ink);
+  text-align: left;
+}
+.devices__row:not(:disabled):hover {
+  background: var(--glass-tint-strong);
+}
+.devices__row:disabled:not([data-active='true']) {
+  opacity: 0.5;
+}
+.devices__row[data-active='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.devices__row svg {
+  flex: none;
+}
+.devices__name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.devices__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.devices__text {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+.devices__list .devices__text {
+  padding: 8px;
+}
+.devices__text + .row__hint {
+  margin-top: 10px;
+}
+.devices__status {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+p.devices__status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.devices__number {
+  margin: 4px 0;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.devices__number--code {
+  font-size: clamp(20px, 6.4vw, 30px);
+  letter-spacing: 0.06em;
+  user-select: all;
+}
+.devices__code {
+  height: 46px;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.devices__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.row__hint + .devices__actions {
+  margin-top: 16px;
+}
+.devices__status .row__hint + .devices__actions {
+  margin-top: 0;
+}
+.devices__row + .devices__status,
+.devices__list + .devices__status {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 860px) {
+  /* The button beside it is lit already. */
+  .player .devices__on {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ settings */
 
 .settings {

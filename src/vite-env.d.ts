@@ -3,6 +3,7 @@
 
 declare const __KULTR_VERSION__: string
 declare const __KULTR_BUILD_DATE__: string
+declare const __KULTR_MESSENGER__: string
 
 interface ImportMetaEnv {
   /** Optional pre-configured server URL, baked in at build time. */

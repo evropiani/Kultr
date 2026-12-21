@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
-import { engine } from '@/audio/engine'
 import { toggleStarSong } from '@/lib/actions'
-import { usePlayer } from '@/store/player'
+import { playbackTime, usePlayer } from '@/store/player'
 import { useSettings } from '@/store/settings'
+import { volumeShown } from '@/connect/shown'
 import { useSelection } from '@/store/selection'
 import { useUi } from '@/store/ui'
 import { Modal } from './ui'
@@ -65,20 +65,20 @@ export function useKeyboardShortcuts(): void {
         case 'ArrowLeft':
           event.preventDefault()
           if (event.shiftKey) void player.previous()
-          else player.seek(Math.max(0, engine.currentTime - 5))
+          else player.seek(Math.max(0, playbackTime() - 5))
           break
         case 'ArrowRight':
           event.preventDefault()
           if (event.shiftKey) void player.next(true)
-          else player.seek(engine.currentTime + 5)
+          else player.seek(playbackTime() + 5)
           break
         case 'ArrowUp':
           event.preventDefault()
-          player.setVolume(Math.min(1, settings.volume + 0.05))
+          player.setVolume(Math.min(1, volumeShown() + 0.05))
           break
         case 'ArrowDown':
           event.preventDefault()
-          player.setVolume(Math.max(0, settings.volume - 0.05))
+          player.setVolume(Math.max(0, volumeShown() - 0.05))
           break
         case 'm':
         case 'M':

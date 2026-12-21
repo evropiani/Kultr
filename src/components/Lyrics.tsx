@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Song, StructuredLyrics } from '@/api/types'
 import { maybeClient } from '@/api/subsonic'
-import { engine } from '@/audio/engine'
+import { playbackTime } from '@/store/player'
 import { Spinner } from './ui'
 import { t } from '@/i18n'
 
@@ -86,7 +86,7 @@ export function Lyrics({ song }: { song: Song }) {
     let current = -1
     const tick = () => {
       raf = requestAnimationFrame(tick)
-      const time = engine.currentTime
+      const time = playbackTime()
       let index = -1
       for (let i = 0; i < lines.length; i++) {
         const start = lines[i].start

@@ -21,8 +21,9 @@ Questions or ideas? Find me on Discord: [@evropiani](https://discord.com/users/3
 > **The web version is the full app.** It runs entirely in your browser and connects to
 > *your* Navidrome server — or, with no server at all, plays the music in a folder on
 > your computer ([how](#without-a-server)). It stores nothing, ships no music, and has
-> no backend — if you would rather not trust a page on the internet with your password,
-> [run it yourself](#install); it takes about a minute.
+> no backend ([Play on device](docs/PLAY-ON-DEVICE.md), off until you turn it on, passes
+> encrypted messages between your devices) — if you would rather not trust a page on
+> the internet with your password, [run it yourself](#install); it takes about a minute.
 
 ## A look at it
 
@@ -62,6 +63,7 @@ Questions or ideas? Find me on Discord: [@evropiani](https://discord.com/users/3
 | **Gapless** | Turn crossfade off and the next track starts the instant the current one ends. |
 | **Karousel** | Tap shuffle twice: when the queue runs out, music like what was playing keeps coming — your server's similar songs, songs by artists like the ones you're hearing and by those artists themselves, and your own favourites, which also keep it going offline. With InjeKt on, the songs that mix best come first. Its songs show under their own heading in Up next and leave the queue when you turn it off. |
 | **Stations** | Endless mixes from your own library: Warm Up, Night Drive, Peak Hour, Deep Focus, Wind Down, Unplayed gems, Favourites and one per decade, or your own, by tempo, energy, key, genre, years, tags, rating and when the music was added. Turn the dial to choose; while one plays, turning it mixes into the next. Also on Home. |
+| **Play on device** | Play on the computer, control it from the phone, or the other way round: skip, seek, volume and queue, between Kultr in the browser, on the desktop, on the iPhone and on Android. Devices with the same Navidrome account find each other, others link with a code. Encrypted, and off until you turn it on. [How it works →](docs/PLAY-ON-DEVICE.md) |
 | **Energy planner** | Draw how the next hour should feel, calm to peak, and Kultr builds a set that follows the line, with tempos and keys that mix. Play it, or save it as a playlist. |
 | **Command bar** | The search field also does things: “play Night Drive”, “shuffle” and an artist, “sleep in 30 minutes”, “stop after this track”, “next”, “mix now”, “plan an hour”, “open settings”. Press <kbd>Enter</kbd> to do it. |
 | **Playlist suggestions** | At the bottom of a playlist, a few songs that would fit, each with a **+**. Add one and the suggestions turn to songs like it, so a playlist builds itself the way it does on Spotify. Refresh for different ones. |

@@ -6,12 +6,14 @@ import { fileURLToPath, URL } from 'node:url'
 /**
  * Kultr build configuration.
  *
- * Two env vars matter for deployment:
+ * Three env vars matter for deployment:
  *   KULTR_BASE           - public path the app is served from ("/" for a normal
  *                          host, "/Kultr/" for GitHub Pages project sites).
  *   KULTR_PROXY_TARGET   - during `npm run dev`, requests to /rest and /share
  *                          are proxied to this Navidrome instance so the browser
  *                          never sees a cross-origin request.
+ *   KULTR_MESSENGER      - the messenger Play on device goes through, when you
+ *                          run your own (relay/README.md).
  */
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ['KULTR_', 'VITE_'])
@@ -28,6 +30,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __KULTR_VERSION__: JSON.stringify(process.env.npm_package_version ?? '1.13.0'),
       __KULTR_BUILD_DATE__: JSON.stringify(new Date().toISOString()),
+      __KULTR_MESSENGER__: JSON.stringify((env.KULTR_MESSENGER || 'wss://kultr-messenger.evropiani.workers.dev').replace(/\/+$/, '')),
     },
     server: {
       host: true,

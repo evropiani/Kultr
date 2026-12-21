@@ -16,6 +16,7 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const fsp = require('node:fs/promises')
 const http = require('node:http')
+const os = require('node:os')
 const path = require('node:path')
 const { setupEditing } = require('./editing.cjs')
 
@@ -231,7 +232,7 @@ function startServer() {
 // ---------------------------------------------------------------- bridge --
 
 ipcMain.on('kultr:info', (event) => {
-  event.returnValue = { token: TOKEN, port, version: app.getVersion(), platform: process.platform }
+  event.returnValue = { token: TOKEN, port, version: app.getVersion(), platform: process.platform, hostname: os.hostname() }
 })
 
 ipcMain.handle('kultr:pick-folder', async () => {
@@ -361,6 +362,8 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
+      // Another device may start the music here (Play on device).
+      autoplayPolicy: 'no-user-gesture-required',
     },
   })
   mainWindow.once('ready-to-show', () => mainWindow.show())

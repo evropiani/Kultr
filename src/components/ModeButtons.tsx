@@ -1,6 +1,6 @@
 import { Infinity as InfinityIcon, Repeat, Repeat1, Shuffle } from 'lucide-react'
 import { shuffleModeOf, usePlayer } from '@/store/player'
-import { useSettings } from '@/store/settings'
+import { useKarouselShown } from '@/connect/shown'
 import { t } from '@/i18n'
 
 const SHUFFLE_LABEL = {
@@ -22,7 +22,7 @@ const REPEAT_LABEL = {
 export function ShuffleButton({ size }: { size: number }) {
   const shuffle = usePlayer((state) => state.shuffle)
   const cycleShuffle = usePlayer((state) => state.cycleShuffle)
-  const karousel = useSettings((state) => state.injektAutoQueue)
+  const karousel = useKarouselShown()
   const mode = shuffleModeOf(shuffle, karousel)
   return (
     <button

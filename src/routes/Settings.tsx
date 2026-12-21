@@ -13,6 +13,7 @@ import {
   Keyboard,
   LayoutGrid,
   LogOut,
+  MonitorSpeaker,
   Minus,
   Palette,
   Plus,
@@ -68,6 +69,7 @@ import { useToast, useUi } from '@/store/ui'
 import { Modal, Row, Section, Segmented, SliderRow, Spinner, Switch } from '@/components/ui'
 import { useFlip } from '@/lib/motion'
 import { DiscordIcon } from '@/components/icons'
+import { DevicesSettings } from '@/components/Devices'
 import { locale, t, type Language } from '@/i18n'
 
 /**
@@ -1006,6 +1008,15 @@ export function Settings() {
             <LogOut size={14} />
             {t("Sign out")}</button>
         </Row>
+      </Panel>
+
+      {/* -------------------------------------------------- play on device */}
+      <Panel
+        title={t('Play on device')}
+        icon={<MonitorSpeaker size={16} />}
+        description={t('Play music on another device that has Kultr open, and use this one as its remote control.')}
+      >
+        <DevicesSettings />
       </Panel>
 
       {/* ---------------------------------------------------- song editing */}
