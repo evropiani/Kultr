@@ -7,6 +7,17 @@ only fixed.
 
 ---
 
+## 1.18.1 — 2026-12-21
+
+### 2026-12-21 21:16 — Play on device between two accounts
+
+- **Devices with different libraries** (linked with a code) now follow each
+  other's queue: the remote control moves along to the next song, and jumping
+  to a song, moving or removing one works. In 1.18.0 it only did with the same
+  Navidrome account.
+- After a short dropout of the connection, the remote control hears about
+  changes to the queue again.
+
 ## 1.18.0 — 2026-12-21
 
 ### 2026-12-21 21:10 — Play on device

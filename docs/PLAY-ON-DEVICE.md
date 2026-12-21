@@ -170,7 +170,7 @@ With the message key (`g`):
   can't be changed; `repeat` `off`, `all` or `one`; `src` the queue's name;
   `song` absent or null when nothing is loaded.
 - `watch` `{on}`: the sender shows this device's queue and wants to hear of
-  changes to it.
+  changes to it. Said again after either of the two has reconnected.
 - `queue` `{from, total, i, songs}`: the queue, or of one longer than 500 the
   500 songs around the current one, beginning at `from`.
 - `cmd` `{to, c, do, …}`: an order. `to` is the receiving device's session
@@ -196,6 +196,10 @@ With the message key (`g`):
 A song is `{id, t, a?, al?, d?, c?, ai?, ri?, sf?, st?, k?}`: id, title,
 artist, album, seconds, ids of the cover, album and artist, the file's
 format, the address of a radio stream, and whether Karousel added it.
+The ids in `state`, `queue` and orders about places in the queue are always
+those of the device that plays, so a remote control with another library keeps
+them next to its own.
+
 Without the same account, a song is looked for by title and artist (upper and
 lower case and extra spaces don't matter), the same album first, then the
 closest length.

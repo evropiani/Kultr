@@ -421,6 +421,7 @@ async function meet(with_: Group, mine: number): Promise<void> {
       // A new session each time: what was said to the last one is void.
       me = { session: toBase64url(randomBytes(9)), count: 0, keys, lock, link, heard: new Map() }
       watchers.clear()
+      watching = false
       show({ phase: 'ready' })
       lookAround()
       shareState(true)
@@ -534,8 +535,9 @@ function heardHello(connection: string, hello: Hello): void {
   }))
   remember({ id: device.id, name: device.name, os: device.os })
   // Back after a dropout, while this Kultr is its remote control.
-  if (now().controlling === device.id && old?.session !== hello.s) {
+  if (now().controlling === device.id && (!watching || old?.session !== hello.s)) {
     window.clearTimeout(graceTimer)
+    watching = true
     say({ k: 'watch', on: true }, connection)
   }
 }
@@ -1007,6 +1009,10 @@ let aside: Aside | null = null
 
 /** The controlled device's queue as shown here: where it begins in the whole one, and which songs are only names here. */
 let shownFrom = 0
+/** The songs' ids over there, which in another library aren't the ones here. Null until that device sent its queue. */
+let shownIds: string[] | null = null
+/** Whether the controlled device knows that its queue is on screen here. */
+let watching = false
 let unplayable = new Set<Song>()
 let clock = { pos: 0, at: 0, runs: false, dur: 0 }
 let clockTimer = 0
@@ -1082,7 +1088,7 @@ const volumeLately = lately((vol) => tell({ do: 'volume', vol }))
 /** After moving a slider here, what that device said before it heard is ignored for a moment. */
 let volumeHeldUntil = 0
 
-const idAt = (index: number): string => usePlayer.getState().queue[index]?.id ?? ''
+const idAt = (index: number): string => (shownIds ? shownIds[index] : usePlayer.getState().queue[index]?.id) ?? ''
 
 const asRemote: RemotePlayer = {
   time: clockNow,
@@ -1132,7 +1138,7 @@ function heardState(state: DeviceState): void {
   usePlayer.setState({
     playback: state.p,
     // The queue comes in its own message; until it does, the old one stays.
-    ...(usePlayer.getState().queue[index]?.id === state.song?.id ? { index } : {}),
+    ...(state.song && idAt(index) === state.song.id ? { index } : {}),
     currentTime: state.pos / 1000,
     duration: state.dur / 1000,
     shuffle: state.shuffle,
@@ -1153,6 +1159,7 @@ async function heardQueue(message: QueueMessage, device: Device): Promise<void> 
     return stranger
   })
   shownFrom = message.from
+  shownIds = message.songs.map((song) => song.id)
   usePlayer.setState({ queue, unshuffled: null, index: message.i - message.from })
 }
 
@@ -1188,13 +1195,18 @@ function takeControl(device: Device, first: number | null): void {
   if (first === null) {
     const state = device.state
     shownFrom = state?.i ?? 0
+    shownIds = state?.song ? [state.song.id] : []
     usePlayer.setState({ queue: state?.song ? [songOf(state.song)] : [], index: state?.song ? 0 : -1, playback: 'idle', currentTime: 0, duration: 0, source: '' })
-  } else shownFrom = first
+  } else {
+    shownFrom = first
+    shownIds = null
+  }
   if (device.state) heardState(device.state)
   window.clearInterval(clockTimer)
   clockTimer = window.setInterval(() => {
     if (clock.runs) usePlayer.setState({ currentTime: clockNow() })
   }, 500)
+  watching = true
   say({ k: 'watch', on: true }, device.connection)
   shareSoon()
 }
