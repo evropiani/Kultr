@@ -9,14 +9,15 @@ only fixed.
 
 ## 1.18.0 — 2026-12-21
 
-### 2026-12-21 21:30 — Play on device
+### 2026-12-21 21:10 — Play on device
 
 - **Play on one device, control it from another.** Click the new devices
   button next to the volume and pick a device: the music carries on there
   from the same second, with the same queue, and this Kultr becomes its
   remote control for play, pause, skip, seek, volume and the queue. Pick
   **This device** to bring it back. It works between Kultr in the browser, on
-  Windows and Linux, on the iPhone and on Android, at home or away.
+  Windows and Linux, at home or away; the iPhone and Android follow with their
+  next updates.
 - **Linking.** Turn **Play on device** on once on each device. Devices with
   the same Navidrome account find each other, and a new one is allowed once
   on a device you already use. Any other device links with a code. **Settings
