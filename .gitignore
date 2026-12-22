@@ -37,3 +37,4 @@ pnpm-debug.log*
 *.p8
 *.pem
 *.mobileprovision
+__pycache__/
