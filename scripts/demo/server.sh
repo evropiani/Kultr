@@ -21,6 +21,15 @@ case "$(uname -s)-$(uname -m)" in
   Darwin-x86_64) ARCH=darwin_amd64 ;;
   *) echo "No Navidrome build for $(uname -sm)" >&2; exit 1 ;;
 esac
+# Navidrome needs ffmpeg to send a song at a lower bitrate, which Kultr's
+# InjeKt analysis asks for.
+if ! command -v ffmpeg > /dev/null; then
+  if command -v apt-get > /dev/null; then
+    sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null
+  elif command -v brew > /dev/null; then
+    HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet ffmpeg > /dev/null || echo "No ffmpeg: Navidrome can't transcode." >&2
+  fi
+fi
 AUTH=()
 [ -n "${GH_TOKEN:-}" ] && AUTH=(-H "Authorization: Bearer $GH_TOKEN")
 TAG=$(curl -fsSL --retry 3 "${AUTH[@]}" https://api.github.com/repos/navidrome/navidrome/releases/latest \
