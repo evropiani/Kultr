@@ -51,6 +51,10 @@ Questions or ideas? Find me on Discord: [@evropiani](https://discord.com/users/3
 
 </div>
 
+The screenshots show a made-up library (`scripts/demo`): the music, covers and
+names were all made for them. `.github/workflows/screenshots.yml` takes them
+again when started by hand.
+
 ---
 
 ## What it does
