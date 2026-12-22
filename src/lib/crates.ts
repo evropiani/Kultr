@@ -1,7 +1,8 @@
 import type { Song } from '@/api/types'
-import { maybeClient } from '@/api/subsonic'
-import { getSongs, putPlaylist, songsByAlbum, songsByArtist } from '@/db'
+import { maybeClient, SubsonicApiError } from '@/api/subsonic'
+import { getMeta, getSongs, putPlaylist, setMeta, songsByAlbum, songsByArtist } from '@/db'
 import { settings } from '@/store/settings'
+import { useAuth } from '@/store/auth'
 import { useToast } from '@/store/ui'
 import type { Annotation, Crate } from './collection'
 import { isEmptyAnnotation, toggleIn } from './collection'
@@ -117,13 +118,19 @@ export async function syncCrateNow(crateId: string): Promise<string | null> {
   if (!crate?.syncPlaylist || !client) return null
   try {
     const ids = (await crateSongs(crate)).filter((song) => !song.kultrStreamUrl).map((song) => song.id)
-    let playlist = await client.createPlaylist(crate.name, ids, crate.playlistId ?? undefined).catch(async (err) => {
-      // The playlist was deleted on the server: make a new one.
-      if (crate.playlistId) return client.createPlaylist(crate.name, ids)
+    // Which playlist it is depends on the server in use, so that is kept per
+    // server, on this device; the crate itself travels in a settings file.
+    const key = `cratePlaylists:${useAuth.getState().activeId ?? ''}`
+    const known = (await getMeta<Record<string, string>>(key, {}))[crateId] ?? crate.playlistId ?? undefined
+    let playlist = await client.createPlaylist(crate.name, ids, known).catch(async (err) => {
+      // The playlist was deleted on the server: make a new one. Any other
+      // refusal (offline, signed out) must not leave a second one behind.
+      if (known && err instanceof SubsonicApiError && err.code === 70) return client.createPlaylist(crate.name, ids)
       throw err
     })
-    const id = playlist?.id ?? crate.playlistId ?? null
+    const id = playlist?.id ?? known ?? null
     if (id) {
+      if (id !== known || id !== crate.playlistId) await setMeta(key, { ...(await getMeta<Record<string, string>>(key, {})), [crateId]: id })
       playlist = (await client.getPlaylist(id).catch(() => null)) ?? playlist
       if (playlist) await putPlaylist(playlist)
     }

@@ -76,7 +76,7 @@ again when started by hand.
 | **Home widgets** | Now playing, your listening this week, the next mix, a station, a crate or a shortcut at the top of Home, small or wide. |
 | **Listening** | A monthly recap of what you played in this browser: the time, the plays, the tracks heard for the first time, the busiest day, and the songs, artists and albums you came back to. Up next can save the session as a playlist: what you've played, or the whole queue. |
 | **Hold Next to mix** | Click Next to skip; hold it to mix into the next track the way InjeKt would at the end of this one. A sleep timer winds down too: in its last 15 minutes Karousel and stations play their calmest picks first. |
-| **Offline sync** | A sync button on every page — albums, artists, songs, genres, playlists, favourites, or the whole library. It is incremental: run it again and it only fetches what you do not already have. Downloads go into the browser, or into a real folder you pick, with readable `Artist - Album - Track` filenames. |
+| **Offline sync** | A sync button on every page — albums, artists, songs, genres, playlists, favourites, or the whole library. It is incremental: run it again and it only fetches what you do not already have. Downloads go into the browser, or into a real folder you pick, with readable `Artist - Album - Track` filenames. The Offline page also lists the downloads your server no longer has. |
 | **Select and act in bulk** | Tick boxes on tracks and cards (shift-click for a range), then download, delete, queue, favourite or add to a playlist in one go. |
 | **Drag and drop** | Drag any track, album or artist onto a target: play next, add to queue, favourite, sync offline, or delete downloads. |
 | **Listening, kept on your server** | Every play is sent to Navidrome with the time it happened, so *recently played*, *most played* and the Listening page are the same on every device and come back after clearing the browser. Plays made offline are queued and sent when the connection returns; plays made on other devices show up when you come back to the tab. |
@@ -356,6 +356,8 @@ Everything that matters is in Settings. These are for deployment.
 | `KULTR_NAVIDROME_URL` | `npm run serve`, Docker | *(unset)* | Reverse-proxy `/rest` and `/share` to this Navidrome. Setting it is what makes the blank server field work. |
 | `PORT` | `npm run serve`, Docker | `4180` | Port to listen on. |
 | `HOST` | `npm run serve`, Docker | `0.0.0.0` | Address to bind. |
+| `KULTR_USER_HEADER` | `npm run serve`, Docker | *(unset)* | Only with a sign-in proxy in front of Kultr: the header it names the user in, such as `Remote-User`, which is then passed on to Navidrome. Every such header is dropped otherwise, so nobody can sign in as someone else with one. |
+| `KULTR_FRAME_ANCESTORS` | `npm run serve`, Docker | `'self'` | Who may show Kultr inside their own page, for example `'self' https://home.example` for a dashboard. |
 | `KULTR_BASE` | build | `/` | Public path, if serving from a sub-directory. |
 | `KULTR_PROXY_TARGET` | `npm run dev` | *(unset)* | Navidrome to proxy during development. |
 | `VITE_NAVIDROME_URL` | build | *(unset)* | Pre-fills the server field. |

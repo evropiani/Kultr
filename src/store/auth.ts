@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { SubsonicClient, describeError, setClient } from '@/api/subsonic'
 import type { Credentials, ServerInfo } from '@/api/types'
+import { renameOwner } from '@/db'
+import { savedProfiles } from '@/lib/profiles'
 import { LOCAL_LABEL, LOCAL_PROFILE_ID, LocalClient } from '@/local/client'
 import { t } from '@/i18n'
 
@@ -20,6 +22,11 @@ export interface ServerProfile extends Credentials {
    * server. It has no address and no password; Kultr itself plays the server.
    */
   kind?: 'server' | 'local'
+  /**
+   * Signed in without "Stay signed in": the password of this server is kept
+   * for this tab only and never written down. Each server has its own answer.
+   */
+  sessionOnly?: boolean
 }
 
 /** Whether a profile is the music on this computer rather than a server. */
@@ -80,7 +87,6 @@ function clearSessionSecret(id: string): void {
 export interface AuthState {
   profiles: ServerProfile[]
   activeId: string | null
-  remember: boolean
   status: 'idle' | 'connecting' | 'connected' | 'error'
   error: string | null
   serverInfo: ServerInfo | null
@@ -117,7 +123,6 @@ export const useAuth = create<AuthState>()(
     (set, get) => ({
       profiles: [],
       activeId: null,
-      remember: true,
       status: 'idle',
       error: null,
       serverInfo: null,
@@ -141,21 +146,22 @@ export const useAuth = create<AuthState>()(
           const info = await client.ping()
           const id = makeId(client.baseUrl, creds.username)
           const existing = get().profiles.find((entry) => entry.id === id)
+          const sessionOnly = input.remember === undefined ? existing?.sessionOnly : !input.remember
           const profile: ServerProfile = {
             ...creds,
             serverUrl: client.baseUrl,
             id,
             label: input.label?.trim() || existing?.label || hostLabel(client.baseUrl),
             enabled: true,
+            sessionOnly: sessionOnly || undefined,
           }
-          const remember = input.remember ?? get().remember
-          if (!remember) writeSessionSecret(id, creds.password)
+          if (sessionOnly) writeSessionSecret(id, creds.password)
+          else clearSessionSecret(id)
 
           setClient(client)
           set((state) => ({
             profiles: [...state.profiles.filter((p) => p.id !== id), profile],
             activeId: id,
-            remember,
             status: 'connected',
             error: null,
             serverInfo: info,
@@ -273,15 +279,19 @@ export const useAuth = create<AuthState>()(
           id: nextId,
           label: (patch.label ?? existing.label).trim() || hostLabel(client.baseUrl),
           enabled: existing.enabled,
+          sessionOnly: existing.sessionOnly,
         }
 
         const wasActive = get().activeId === id
         if (nextId !== id) {
           clearSessionSecret(id)
-          if (!get().remember && password) writeSessionSecret(nextId, password)
-        } else if (!get().remember && password) {
-          writeSessionSecret(nextId, password)
+          // The same account at a new address: its waiting plays and its
+          // downloads go along.
+          if (existing.username && creds.username.toLowerCase() === existing.username.toLowerCase()) {
+            await renameOwner(id, nextId).catch(() => {})
+          }
         }
+        if (existing.sessionOnly && password) writeSessionSecret(nextId, password)
 
         set((state) => ({
           // Drop both the old entry and anything already sitting on the new
@@ -361,15 +371,17 @@ export const useAuth = create<AuthState>()(
     }),
     {
       name: 'kultr.auth',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({
-        profiles: state.remember
-          ? state.profiles
-          : state.profiles.map((profile) => ({ ...profile, password: '' })),
-        activeId: state.activeId,
-        remember: state.remember,
-      }),
+      // Up to 1.18 one answer to "Stay signed in" counted for every server.
+      migrate: (saved, version) => {
+        const state = saved as { profiles?: ServerProfile[]; activeId?: string | null; remember?: boolean }
+        if (version < 2 && state?.remember === false) {
+          state.profiles = state.profiles?.map((profile) => (isLocalProfile(profile) ? profile : { ...profile, sessionOnly: true }))
+        }
+        return { profiles: state?.profiles ?? [], activeId: state?.activeId ?? null }
+      },
+      partialize: (state) => ({ profiles: savedProfiles(state.profiles), activeId: state.activeId }),
       onRehydrateStorage: () => (state) => {
         if (!state) return
         // Re-attach session-only passwords after a reload in the same tab.

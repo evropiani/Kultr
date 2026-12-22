@@ -102,6 +102,11 @@ export interface ImportResult {
   skipped: { key: string; why: string }[]
   /** Servers found in the file, scrubbed of anything credential-shaped. */
   servers: ExportedServer[]
+  /**
+   * The file's own stylesheet, never applied by itself: a stylesheet can load
+   * pictures from other sites and change what buttons say, so it takes a yes.
+   */
+  customCss?: string
 }
 
 const RECORD_READERS: Record<string, (value: unknown) => unknown> = {
@@ -122,6 +127,7 @@ export function readSettingsFile(input: unknown): ImportResult {
   const skipped: { key: string; why: string }[] = []
   const patch: Record<string, unknown> = {}
   const applied: string[] = []
+  let customCss: string | undefined
 
   const root = input as Partial<SettingsFile> | null
   if (!root || typeof root !== 'object') {
@@ -147,6 +153,14 @@ export function readSettingsFile(input: unknown): ImportResult {
     }
     if ((DEVICE_LOCAL_KEYS as readonly string[]).includes(key)) {
       skipped.push({ key, why: 'specific to the device it was exported from' })
+      continue
+    }
+    if (key === 'customCss') {
+      if (typeof value === 'string' && value.trim()) customCss = value
+      else if (value === '') {
+        patch[key] = ''
+        applied.push(key)
+      }
       continue
     }
     // Stations, crates and notes are lists of records, read field by field
@@ -187,10 +201,10 @@ export function readSettingsFile(input: unknown): ImportResult {
   }
 
   const servers = readServers(root.servers)
-  if (!applied.length && !servers.length) {
+  if (!applied.length && !servers.length && !customCss) {
     throw new Error(t('Nothing in that file could be applied.'))
   }
-  return { patch: patch as Partial<SettingsState>, applied, skipped, servers }
+  return { patch: patch as Partial<SettingsState>, applied, skipped, servers, customCss }
 }
 
 /**

@@ -4,7 +4,7 @@ import { createTestHarness } from 'wrangler'
 import { BURST, MAX_MESSAGE, MAX_PEERS } from '../src/limits.js'
 
 /** As in wrangler.jsonc. */
-const CONNECTS = 40
+const CONNECTS = 20
 
 // The messenger as it goes online, wrangler.jsonc and all, on this computer.
 const server = createTestHarness({ workers: [{ configPath: new URL('../wrangler.jsonc', import.meta.url) }] })
@@ -17,9 +17,9 @@ after(() => server.close())
 
 const room = (letter) => letter.repeat(43)
 
-/** A connection that keeps what it hears, and can wait for something. */
+/** A connection that keeps what it hears, and can wait for something. Every room is another address's. */
 async function join(name) {
-  const socket = new WebSocket(`${base}v1/room/${name}`)
+  const socket = new WebSocket(`${base}v1/room/${name}`, { headers: { 'CF-Connecting-IP': `192.0.2.${name.charCodeAt(0)}` } })
   const heard = []
   const waiting = []
   const peer = { socket, heard, closed: null }

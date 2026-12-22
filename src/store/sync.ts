@@ -5,6 +5,7 @@ import { quickCheck, syncLibrary, type SyncProgress, type SyncSummary } from '@/
 import { settings } from './settings'
 import { maybeClient } from '@/api/subsonic'
 import { syncListening } from '@/sync/listening'
+import { rememberDownloads } from '@/sync/offline'
 import { useAuth } from './auth'
 import { LOCAL_PROFILE_ID } from '@/local/client'
 import { t } from '@/i18n'
@@ -65,9 +66,13 @@ export const useSync = create<SyncStoreState>((set, get) => ({
         signal: controller.signal,
         includePlaylistContents: settings().syncPlaylistContents,
         owner: useAuth.getState().activeId ?? undefined,
-        onProgress: (progress) => set({ progress }),
+        // A sync that was called off keeps quiet: another one may be running.
+        onProgress: (progress) => {
+          if (get().controller === controller) set({ progress })
+        },
       })
-      set({ lastSummary: summary, running: false, controller: null })
+      set({ lastSummary: summary })
+      if (get().controller === controller) set({ running: false, controller: null })
       await get().refreshState()
       // Plays made offline go up, and anything played elsewhere since the
       // album index was read comes down.
@@ -75,6 +80,7 @@ export const useSync = create<SyncStoreState>((set, get) => ({
       return summary
     } catch (err) {
       const cancelled = (err as Error)?.name === 'Cancelled' || (err as Error)?.name === 'AbortError'
+      if (get().controller !== controller) return null
       set({
         running: false,
         controller: null,
@@ -119,6 +125,7 @@ export const useSync = create<SyncStoreState>((set, get) => ({
       return false
     }
     get().cancel()
+    await rememberDownloads(state.owner)
     await clearLibrary()
     await setSyncState({ ...EMPTY_SYNC_STATE, owner })
     set({ lastSummary: null, progress: IDLE, hint: null, listeningAt: Date.now() })
@@ -127,6 +134,8 @@ export const useSync = create<SyncStoreState>((set, get) => ({
   },
 
   async wipe() {
+    get().cancel()
+    await rememberDownloads((await getSyncState()).owner)
     await clearLibrary()
     set({ lastSummary: null, progress: IDLE, hint: null })
     await get().refreshState()

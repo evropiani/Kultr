@@ -83,6 +83,12 @@ interface Deck {
    * playing the second skip's track, which that step would otherwise stop.
    */
   fades: number
+  /**
+   * Counts the tracks asked for on this deck. Finding a track's file takes a
+   * moment (a download, a music folder), and a track picked meanwhile on the
+   * same deck must win, whichever of the two is found first.
+   */
+  loads: number
   objectUrl: string | null
 }
 
@@ -166,6 +172,8 @@ export class AudioEngine {
   private silenceSince = 0
   private silenceChecked = false
   private started = false
+  /** Counts what was asked to play; an older request that comes back late does nothing. */
+  private request = 0
 
   constructor() {
     this.decks = { a: this.createDeck('a'), b: this.createDeck('b') }
@@ -193,6 +201,7 @@ export class AudioEngine {
       base: 1,
       fade: 0,
       fades: 0,
+      loads: 0,
       objectUrl: null,
     }
   }
@@ -357,14 +366,15 @@ export class AudioEngine {
     // Music on this computer: the file itself.
     if (isLocalId(song.id)) return localPlayable(song)
 
-    if (settings().offlineFirst) {
+    if (settings().offlineFirst || song.kultrOffline) {
       try {
         const offline = await getOffline(song.id)
-        if (offline?.blob) {
+        // An error page saved as a song (Kultr up to 1.18): stream it instead.
+        if (offline?.blob && !/json|xml|html/i.test(offline.contentType)) {
           const objectUrl = URL.createObjectURL(offline.blob)
           return { url: objectUrl, objectUrl }
         }
-        if (offline?.fileName) {
+        if (offline?.fileName && !/json|xml|html/i.test(offline.contentType)) {
           // Stored in the folder the person chose rather than in the browser.
           const folder = await getStoredFolder()
           const file = folder ? await readFromFolder(folder, offline.fileName) : null
@@ -413,8 +423,14 @@ export class AudioEngine {
     }
   }
 
-  private async prime(deck: Deck, song: Song, startAt = 0): Promise<void> {
+  /** Loads `song` on `deck`. False when another track was asked for there meanwhile. */
+  private async prime(deck: Deck, song: Song, startAt = 0): Promise<boolean> {
+    const load = ++deck.loads
     const { url, objectUrl } = await this.sourceFor(song)
+    if (deck.loads !== load) {
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      return false
+    }
     this.releaseDeckUrl(deck)
     deck.objectUrl = objectUrl
     deck.song = song
@@ -433,12 +449,14 @@ export class AudioEngine {
         else deck.el.addEventListener('loadedmetadata', onReady)
         setTimeout(resolve, 4000)
       })
+      if (deck.loads !== load) return false
       try {
         deck.el.currentTime = startAt
       } catch {
         /* seeking before metadata; ignore */
       }
     }
+    return true
   }
 
   /** Bass and sweep back to neutral, whatever a mix left them at. */
@@ -465,38 +483,56 @@ export class AudioEngine {
 
   // -------------------------------------------------------------- playback --
 
-  /** Load a track and start playing it, cancelling anything in flight. */
-  async play(song: Song, options: { startAt?: number; autoplay?: boolean } = {}): Promise<void> {
+  /**
+   * Load a track and start playing it, cancelling anything in flight. False
+   * when another track was picked before this one was ready.
+   */
+  async play(song: Song, options: { startAt?: number; autoplay?: boolean } = {}): Promise<boolean> {
+    const request = ++this.request
     this.init()
     await unlockAudio()
+    if (request !== this.request) return false
     this.cancelTransition()
     this.pending = null
     this.preparedFor = null
 
     const deck = this.active
     const other = this.idle
+    other.loads++
     other.el.pause()
     this.setDeckLevel(other, 0)
     other.song = null
 
     this.setState('loading')
-    await this.prime(deck, song, options.startAt ?? 0)
+    try {
+      if (!(await this.prime(deck, song, options.startAt ?? 0)) || request !== this.request) return false
+    } catch (err) {
+      if (request !== this.request) return false
+      this.setState('error')
+      this.callbacks.onError((err as Error)?.message || t('Could not start playback.'))
+      return true
+    }
     this.setDeckLevel(deck, 1)
 
     if (options.autoplay === false) {
       this.setState('paused')
-      return
+      return true
     }
     await this.start(deck)
+    return request === this.request
   }
 
   private async start(deck: Deck): Promise<void> {
+    const load = deck.loads
     try {
       await deck.el.play()
+      // Another track took this deck while it was starting; that one reports for itself.
+      if (deck.loads !== load) return
       this.silenceSince = performance.now()
       this.silenceChecked = false
       this.setState('playing')
     } catch (err) {
+      if (deck.loads !== load) return
       if ((err as Error)?.name === 'NotAllowedError') {
         this.setState('paused')
         this.callbacks.onError(t('Your browser blocked autoplay — press play to start.'))
@@ -526,8 +562,10 @@ export class AudioEngine {
   }
 
   stop(): void {
+    this.request++
     this.cancelTransition()
     for (const deck of [this.decks.a, this.decks.b]) {
+      deck.loads++
       deck.el.pause()
       deck.el.removeAttribute('src')
       deck.el.load()
@@ -605,9 +643,15 @@ export class AudioEngine {
     if (plan.type !== 'gapless' && plan.duration <= 0) return
     if (currentTime < plan.startAt - PRIME_LEAD_SECONDS) return
     this.pendingPrimed = true
-    void this.prime(this.idle, song, plan.inStartOffset).then(() => {
-      this.setDeckLevel(this.idle, 0)
-    })
+    const deck = this.idle
+    void this.prime(deck, song, plan.inStartOffset)
+      .then((loaded) => {
+        if (loaded && deck !== this.active) this.setDeckLevel(deck, 0)
+      })
+      // Tried again when the mix starts, and reported there.
+      .catch(() => {
+        this.pendingPrimed = false
+      })
   }
 
   clearPendingTransition(): void {
@@ -638,21 +682,33 @@ export class AudioEngine {
     return true
   }
 
-  /** Manual skip with a short fade, used by next/previous. */
-  async skipTo(song: Song, options: { fade?: number; startAt?: number } = {}): Promise<void> {
+  /** Manual skip with a short fade, used by next/previous. False when another track was picked meanwhile. */
+  async skipTo(song: Song, options: { fade?: number; startAt?: number } = {}): Promise<boolean> {
     const fadeSeconds = options.fade ?? 0
     if (fadeSeconds <= 0.05 || !this.active.song || this.state !== 'playing') {
-      await this.play(song, { startAt: options.startAt })
-      return
+      return this.play(song, { startAt: options.startAt })
     }
+    const request = ++this.request
     this.init()
     await unlockAudio()
+    if (request !== this.request) return false
     this.cancelTransition()
+    this.pending = null
+    this.preparedFor = null
     const from = this.active
     const to = this.idle
-    await this.prime(to, song, options.startAt ?? 0)
+    try {
+      if (!(await this.prime(to, song, options.startAt ?? 0)) || request !== this.request) return false
+    } catch (err) {
+      if (request !== this.request) return false
+      from.el.pause()
+      this.setState('error')
+      this.callbacks.onError((err as Error)?.message || t('Could not start playback.'))
+      return true
+    }
     this.setDeckLevel(to, 0)
     await this.start(to)
+    if (request !== this.request) return false
     this.runFade(from, from.fade, 0, fadeSeconds, 'equalPower', false, () => {
       from.el.pause()
       this.releaseDeckUrl(from)
@@ -662,6 +718,7 @@ export class AudioEngine {
     this.activeId = to.id
     this.pending = null
     this.preparedFor = null
+    return true
   }
 
   private runFade(
@@ -702,6 +759,7 @@ export class AudioEngine {
     const to = this.idle
     if (!from.song) return
 
+    const request = ++this.request
     this.transitioning = true
     this.callbacks.onTransitionStart(plan, song)
 
@@ -718,7 +776,10 @@ export class AudioEngine {
     }
 
     const begin = async () => {
-      if (to.song?.id !== song.id) await this.prime(to, song, plan.inStartOffset)
+      if (to.song?.id !== song.id) {
+        const loaded = await this.prime(to, song, plan.inStartOffset)
+        if (!loaded || request !== this.request) return
+      }
       if (Math.abs(plan.incomingRate - 1) > 0.001) to.el.playbackRate = plan.incomingRate
       // Whatever the approach ramp got to, both decks share the meeting tempo
       // for the length of the overlap.
@@ -726,6 +787,7 @@ export class AudioEngine {
       if (Math.abs(plan.outgoingRate - 1) > 0.001) from.el.playbackRate = plan.outgoingRate
       this.setDeckLevel(to, 0)
       await this.start(to)
+      if (request !== this.request) return
 
       if (plan.type === 'cut') {
         this.setDeckLevel(to, 1)
@@ -773,12 +835,23 @@ export class AudioEngine {
       this.callbacks.onAdvance('transition')
     }
 
-    void begin()
+    begin().catch((err) => {
+      // The next track can't be loaded (its file is gone, say): play this one
+      // to its end, where moving on reports it.
+      console.warn('[kultr] could not start the next track', err)
+      if (request !== this.request) return
+      this.transitioning = false
+      this.pending = null
+      this.callbacks.onTransitionEnd()
+    })
   }
 
   private cancelTransition(): void {
     this.transitioning = false
     this.elementFades = []
+    // Whatever a fade still had to do at its end (pausing the outgoing track)
+    // is off: the deck may be playing something else by then.
+    for (const deck of [this.decks.a, this.decks.b]) deck.fades++
     this.tempoRelease = null
     if (this.tempoApproach) {
       this.tempoApproach.deck.el.playbackRate = 1

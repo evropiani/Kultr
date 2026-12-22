@@ -25,7 +25,7 @@ import { Recap } from '@/routes/Recap'
 import { UpdateLog, WhatsNew } from '@/components/WhatsNew'
 import { Announcements } from '@/components/Announcements'
 import { Welcome } from '@/components/Welcome'
-import { AllowDevice, DevicesSheet } from '@/components/Devices'
+import { AllowDevice, ConfirmLink, DevicesSheet } from '@/components/Devices'
 import { startDevices } from '@/connect/center'
 import { CratePickerModal } from '@/components/Crates'
 import { EditorHost } from '@/components/edit/EditorHost'
@@ -348,6 +348,7 @@ export function App() {
       <ShortcutsModal />
       <DevicesSheet />
       <AllowDevice />
+      <ConfirmLink />
       <Announcements />
       <DropZone />
       <Toasts />

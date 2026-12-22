@@ -53,6 +53,7 @@ export interface TrackListProps {
   /** Numbering: track numbers on album pages, running index elsewhere. */
   numbering?: 'track' | 'index' | 'none'
   sortable?: boolean
+  /** `index` is the song's place in `songs`, however the list is sorted on screen. */
   onRemove?: (song: Song, index: number) => void
   emptyMessage?: string
 }
@@ -74,11 +75,12 @@ export function TrackList({
   const deselectMany = useSelection((state) => state.deselectMany)
   const selected = useSelection((state) => state.selected)
 
-  const sorted = useMemo(() => {
-    if (sort.field === 'none') return songs
+  // The songs as they are shown, and where each of them is in `songs`.
+  const { sorted, places } = useMemo(() => {
+    const places = songs.map((_, index) => index)
+    if (sort.field === 'none') return { sorted: songs, places }
     const direction = sort.desc ? -1 : 1
-    const copy = [...songs]
-    copy.sort((a, b) => {
+    const compare = (a: Song, b: Song): number => {
       switch (sort.field) {
         case 'title':
           return sortKey(a.title).localeCompare(sortKey(b.title)) * direction
@@ -97,8 +99,9 @@ export function TrackList({
         default:
           return 0
       }
-    })
-    return copy
+    }
+    places.sort((a, b) => compare(songs[a], songs[b]))
+    return { sorted: places.map((index) => songs[index]), places }
   }, [songs, sort])
 
   const toggleSort = useCallback((field: SortField) => {
@@ -184,7 +187,7 @@ export function TrackList({
         showArt={showArt}
         hideAlbum={hideAlbum}
         onPlay={() => playFrom(position)}
-        onRemove={onRemove ? () => onRemove(song, position) : undefined}
+        onRemove={onRemove ? () => onRemove(song, places[position]) : undefined}
       />
     )
   })

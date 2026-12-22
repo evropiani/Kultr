@@ -1,6 +1,8 @@
 import { maybeClient, NetworkError } from '@/api/subsonic'
-import type { Album, Song } from '@/api/types'
-import { getAlbum, getMeta, patchAlbum, pendingHistory, putSongs, setMeta, settleHistory } from '@/db'
+import type { Album } from '@/api/types'
+import { getAlbum, getMeta, patchAlbum, pendingHistory, putAlbumSongs, setMeta, settleHistory } from '@/db'
+import { useAuth } from '@/store/auth'
+import { keepPlay } from '@/lib/playRetry'
 
 /**
  * Listening data, kept where every device can see it.
@@ -66,11 +68,15 @@ export function flushPendingScrobbles(): Promise<number> {
 async function pushPending(): Promise<number> {
   const client = maybeClient()
   if (!client) return 0
+  const owner = useAuth.getState().activeId
   const pending = await pendingHistory()
   const cutoff = Date.now() - IN_FLIGHT_MS
   let sent = 0
   for (const entry of pending) {
     if (entry.id === undefined || entry.playedAt > cutoff || inFlight.has(entry.id)) continue
+    // Played on another server: it waits until that one is in use again.
+    if (entry.owner && entry.owner !== owner) continue
+    if (maybeClient() !== client) break
     try {
       await client.scrobble(entry.songId, true, entry.playedAt)
       await settleHistory([entry.id])
@@ -78,9 +84,7 @@ async function pushPending(): Promise<number> {
     } catch (err) {
       // Still unreachable: stop, keep the rest queued, try again later.
       if (err instanceof NetworkError) break
-      // The server answered and refused — most likely the track no longer
-      // exists. Retrying would fail forever, so let it go.
-      await settleHistory([entry.id])
+      if (!keepPlay(entry.playedAt, err)) await settleHistory([entry.id])
     }
   }
   return sent
@@ -132,8 +136,10 @@ async function pullRecent(): Promise<ListeningPull> {
     for (let album = queue.shift(); album; album = queue.shift()) {
       try {
         const detail = await client.getAlbum(album.id)
-        const songs: Song[] = detail?.song ?? []
-        await putSongs(songs)
+        // Another library is in use by now; this one's songs don't belong there.
+        if (!detail || maybeClient() !== client) continue
+        const songs = detail.song ?? []
+        await putAlbumSongs([{ id: album.id, songs }])
         await patchAlbum(album.id, { playCount: album.playCount, played: album.played })
         songsRefreshed += songs.length
       } catch {
@@ -143,7 +149,7 @@ async function pullRecent(): Promise<ListeningPull> {
   }
   await Promise.all([worker(), worker(), worker()])
 
-  if (newest && newest !== watermark) await setMeta(WATERMARK_KEY, newest)
+  if (newest && newest !== watermark && maybeClient() === client) await setMeta(WATERMARK_KEY, newest)
   return { albumsChanged: changed.length, songsRefreshed }
 }
 

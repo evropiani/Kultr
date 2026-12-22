@@ -7,8 +7,10 @@ import { createECDH, createHash } from 'node:crypto'
 import vectors from './connect-vectors.json'
 import {
   boxFor,
+  checkAnswer,
   checkNumber,
   CODE_ALPHABET,
+  commitment,
   fromBase64url,
   linkOfCode,
   Lock,
@@ -18,10 +20,12 @@ import {
   readCode,
   roomOf,
   showCode,
+  showNumber,
   toBase64url,
   type Bytes,
   type KeyPair,
 } from '@/connect/crypto'
+import { Doorkeeper, QUESTIONS, stepAt, timely } from '@/connect/door'
 import { findSongs, placeOf, readMessage, refOf, songOf, windowOf, WINDOW, type SongRef } from '@/connect/protocol'
 import type { Song } from '@/api/types'
 
@@ -60,7 +64,15 @@ async function main() {
 
   const asker = await keyPair('asker')
   assert('the public key', asker.pub === vectors.askerPub, `-> ${asker.pub}`)
-  assert('the number on both screens', (await checkNumber(asker.pub)) === vectors.number, `-> ${await checkNumber(asker.pub)}`)
+  const r = seed('r').slice(0, 16)
+  const c = await commitment(asker.pub, r)
+  assert('the question', c === vectors.question && toBase64url(r) === vectors.r, `-> ${c} ${toBase64url(r)}`)
+  const answer = await checkAnswer(secret, c, vectors.step)
+  assert('the group’s answer to it', toBase64url(answer) === vectors.answer, `-> ${toBase64url(answer)}`)
+  const number = await checkNumber(c, r, answer)
+  assert('the number on both screens', number === vectors.number, `-> ${number}`)
+  assert('is easy to read', showNumber('012345') === '012 345')
+  assert('another time or group, another answer', toBase64url(await checkAnswer(secret, c, vectors.step + 1)) !== vectors.answer && toBase64url(await checkAnswer(seed('other'), c, vectors.step)) !== vectors.answer)
   const opened = await openBox('device-1', asker, vectors.giverPub, vectors.box).catch(() => null)
   assert('a box made elsewhere opens', JSON.stringify(opened) === JSON.stringify(vectors.boxed), `-> ${JSON.stringify(opened)}`)
   assert('but not for another device', (await openBox('device-2', asker, vectors.giverPub, vectors.box).catch(() => null)) === null)
@@ -75,6 +87,15 @@ async function main() {
   assert('from letters that can’t be mixed up', CODE_ALPHABET.length === 32 && !/[01IO]/.test(CODE_ALPHABET))
   const bytes = seed('any')
   assert('base64url goes both ways', toBase64url(fromBase64url(toBase64url(bytes))) === toBase64url(bytes))
+
+  console.log('\n== At the door ==')
+  const keeper = new Doorkeeper()
+  const start = 1_800_000_000_000
+  const many = Array.from({ length: QUESTIONS + 5 }, (_, i) => keeper.hears(`q${i}`, start + i))
+  assert('only so many questions are answered', many.filter(Boolean).length === QUESTIONS)
+  assert('the same one again is no new one', keeper.hears('q3', start + 100))
+  assert('later there is room again', keeper.hears('new', start + 11 * 60_000))
+  assert('an answer counts for a while', timely(stepAt(start), start) && timely(stepAt(start), start + 10 * 60_000) && !timely(stepAt(start), start + 21 * 60_000) && !timely(Number.NaN, start))
 
   console.log('\n== Songs on the other device ==')
   const song = (id: string, title: string, artist: string, more: Partial<Song> = {}): Song => ({ id, title, artist, ...more })
@@ -107,6 +128,18 @@ async function main() {
   for (const bad of [null, 'x', { k: 'state' }, { ...base, k: 'cmd', to: 'y', c: 1, do: 'seek' }, { ...base, k: 'queue', from: 0, total: 1, i: 0, songs: [{ id: 1 }] }, { ...base, k: 'later' }]) {
     assert('  and this is none', readMessage(bad) === null, JSON.stringify(bad))
   }
+
+  const at = { ...base, id: 'i', name: 'n', os: 'web' }
+  const key = 'A'.repeat(43)
+  const steps = [
+    { ...at, k: 'ask', pub: 'old' },
+    { ...at, k: 'ask', c: key },
+    { ...at, k: 'ask', c: key, pub: 'p', r: 'B'.repeat(22), t: 5 },
+    { ...base, k: 'check', to: 'i', c: key, a: key, t: 5 },
+  ]
+  assert('the steps of being let in', steps.every((step) => readMessage(step) !== null))
+  const wrong = [{ ...at, k: 'ask' }, { ...at, k: 'ask', c: 'short' }, { ...at, k: 'ask', c: key, pub: 'p' }, { ...base, k: 'check', to: 'i', c: key, a: 'x', t: 5 }, { ...base, k: 'allow', to: 'i', pub: 'p', box: 'b' }]
+  assert('and what isn’t one', wrong.every((step) => readMessage(step) === null))
 
   if (failures) {
     console.error(`\n${failures} failed.`)

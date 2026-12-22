@@ -130,24 +130,46 @@ export interface Removed extends Base {
 
 export type GroupMessage = Hello | DeviceState | QueueMessage | Watch | Command | Done | MoveOn | Removed
 
+/**
+ * "May I come in?", in two steps: first only `c`, which settles the key
+ * without showing it. Once a linked device has answered (`check`), again with
+ * the key and what `c` was made from.
+ */
 export interface Ask extends Base {
   k: 'ask'
   id: string
   name: string
   os: DeviceOs
-  pub: string
+  /** Absent from Kultr up to 1.18, which can't be let in any more. */
+  c?: string
+  pub?: string
+  /** The 16 random bytes in `c`. */
+  r?: string
+  /** The `t` of the answer. */
+  t?: number
+}
+/** A linked device's answer to the first step. */
+export interface Check extends Base {
+  k: 'check'
+  to: string
+  c: string
+  t: number
+  /** 32 bytes only the group's devices can work out. */
+  a: string
 }
 export interface Allow extends Base {
   k: 'allow'
   to: string
+  c: string
   pub: string
   box: string
 }
 export interface Deny extends Base {
   k: 'deny'
   to: string
+  c: string
 }
-export type LinkMessage = Ask | Allow | Deny
+export type LinkMessage = Ask | Check | Allow | Deny
 
 export const PROTOCOL = 1
 
@@ -262,8 +284,14 @@ export function readMessage<T extends GroupMessage | LinkMessage>(value: unknown
   const fine = ((): boolean => {
     switch (message.k) {
       case 'hello':
-      case 'ask':
         return has('id', 'name', 'os', 'pub')
+      case 'ask':
+        // Without `c` it comes from an older Kultr; with `pub` it is the second step.
+        if (!has('id', 'name', 'os')) return false
+        if (message.c === undefined) return has('pub')
+        return isKey(message.c, 43) && (message.pub === undefined || (isText(message.pub) && isKey(message.r, 22) && counts('t')))
+      case 'check':
+        return has('to') && isKey(message.c, 43) && isKey(message.a, 43) && counts('t')
       case 'state':
         return has('p', 'repeat', 'src') && counts('i', 'total', 'pos', 'dur') && (message.song == null || isRef(message.song))
       case 'queue':
@@ -273,11 +301,13 @@ export function readMessage<T extends GroupMessage | LinkMessage>(value: unknown
       case 'done':
         return has('to') && counts('c') && typeof message.ok === 'boolean'
       case 'moved':
-      case 'allow':
         return has('to', 'pub', 'box')
+      case 'allow':
+        return has('to', 'c', 'pub', 'box')
       case 'removed':
-      case 'deny':
         return has('to')
+      case 'deny':
+        return has('to', 'c')
       case 'cmd':
         if (!has('to', 'do') || !counts('c')) return false
         switch (message.do) {
@@ -305,6 +335,9 @@ export function readMessage<T extends GroupMessage | LinkMessage>(value: unknown
   })()
   return fine ? (message as unknown as T) : null
 }
+
+/** Bytes as base64url, by how many letters they are. */
+const isKey = (value: unknown, letters: number): boolean => typeof value === 'string' && value.length === letters && /^[A-Za-z0-9_-]+$/.test(value)
 
 function isRef(value: unknown): value is SongRef {
   const ref = value as Record<string, unknown> | null

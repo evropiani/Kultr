@@ -59,8 +59,12 @@ export async function scanFolders(
     }
     onProgress({ message: t("Looking through %@…", folder.name), current: 0, total: 0 })
     let files
+    let unreadable: string[]
     try {
-      files = await listFiles(folder)
+      ;({ files, unreadable } = await listFiles(folder))
+      // An unplugged drive often leaves its folder behind, empty. Taking that
+      // for "all the music is gone" would drop its hearts and play counts too.
+      if (!files.length && folder.kind !== 'opfs' && (await tracksIn(folder.id)).length) throw new Error('empty all of a sudden')
     } catch (err) {
       console.warn('[kultr] could not read', folder.name, err)
       result.unavailable.push(folder)
@@ -141,7 +145,12 @@ export async function scanFolders(
       }
     }
     const present = new Set(audio.map((file) => file.path))
-    const gone = [...existing.keys()].filter((path) => !present.has(path))
+    // What can't be read right now is not gone: its tracks stay as they are.
+    const { gone, kept } = missingTracks([...existing.keys()], present, folder.id, unreadable)
+    for (const path of kept) {
+      const coverId = existing.get(path)?.coverId
+      if (coverId) usedCovers.add(coverId)
+    }
     result.removed += gone.length
     // Unchanged tracks are only written again when their cover changed.
     await writeTracks([...changed, ...keep.filter((track) => track !== existing.get(track.path))], gone)
@@ -153,6 +162,27 @@ export async function scanFolders(
   result.tracks = (await allTracks()).length
   await setLocalMeta('lastScan', Date.now())
   return result
+}
+
+/**
+ * Which stored tracks a scan didn't find: really gone, or `kept` because they
+ * are in (or are) something that couldn't be read this time.
+ */
+export function missingTracks(
+  stored: string[],
+  present: Set<string>,
+  folderId: string,
+  unreadable: string[],
+): { gone: string[]; kept: string[] } {
+  const closed = unreadable.map((rel) => `${folderId}/${rel}`)
+  const gone: string[] = []
+  const kept: string[] = []
+  for (const path of stored) {
+    if (present.has(path)) continue
+    const hidden = closed.some((one) => path === one || path.startsWith(`${one}/`))
+    ;(hidden ? kept : gone).push(path)
+  }
+  return { gone, kept }
 }
 
 async function readTrack(

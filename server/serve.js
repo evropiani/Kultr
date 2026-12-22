@@ -23,6 +23,12 @@
  *   HOST                  address to bind            (default 0.0.0.0)
  *   KULTR_NAVIDROME_URL   Navidrome to proxy         (default: no proxying)
  *   KULTR_DIST            directory to serve         (default ./dist)
+ *   KULTR_USER_HEADER     a header like "Remote-User" that a sign-in proxy in
+ *                         front of Kultr sets and Navidrome trusts. Only then
+ *                         is it passed on      (default: such headers are dropped)
+ *   KULTR_FRAME_ANCESTORS who may show Kultr inside their own page, in CSP
+ *                         words, e.g. "'self' https://home.example"
+ *                                                    (default 'self')
  *
  * No dependencies. Node 20 or newer.
  */
@@ -30,7 +36,8 @@
 import { createServer, request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { createReadStream, existsSync, statSync } from 'node:fs'
-import { extname, join, normalize, resolve, dirname } from 'node:path'
+import { extname, join, normalize, resolve, dirname, sep } from 'node:path'
+import { pipeline } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -38,6 +45,24 @@ const DIST = resolve(process.env.KULTR_DIST ?? join(here, '..', 'dist'))
 const PORT = Number(process.env.PORT ?? 4180)
 const HOST = process.env.HOST ?? '0.0.0.0'
 const UPSTREAM = (process.env.KULTR_NAVIDROME_URL ?? '').replace(/\/+$/, '')
+
+const USER_HEADER = (process.env.KULTR_USER_HEADER ?? '').trim().toLowerCase()
+const FRAME_ANCESTORS = (process.env.KULTR_FRAME_ANCESTORS ?? "'self'").replace(/[;\r\n]/g, ' ').trim() || "'self'"
+
+/**
+ * Headers with which a sign-in proxy tells the server behind it who is
+ * signed in (Navidrome's ReverseProxyUserHeader, Authelia, Authentik,
+ * oauth2-proxy, Cloudflare Access…). Navidrome sees every request coming from
+ * Kultr, so if it trusts Kultr's address, anyone could sign in as anyone by
+ * sending one of these along.
+ */
+const IDENTITY = /^(remote-|x-remote-|x-webauth-|x-forwarded-(user|email|groups|preferred-username)|x-auth-request-|x-authentik-|x-authelia-|x-user$|x-email$|cf-access-|tailscale-user-)/
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'Content-Security-Policy': `frame-ancestors ${FRAME_ANCESTORS}`,
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -88,6 +113,11 @@ function proxy(req, res) {
   delete headers.trailer
   delete headers['transfer-encoding']
   delete headers.upgrade
+  for (const name of Object.keys(headers)) {
+    if (IDENTITY.test(name) && name !== USER_HEADER) delete headers[name]
+  }
+  if (USER_HEADER && !IDENTITY.test(USER_HEADER)) headers[USER_HEADER] = req.headers[USER_HEADER]
+  if (headers[USER_HEADER] === undefined) delete headers[USER_HEADER]
   headers.host = target.host
 
   const upstreamReq = send(
@@ -103,11 +133,25 @@ function proxy(req, res) {
     },
     (upstreamRes) => {
       res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers)
-      upstreamRes.pipe(res)
+      // Ends both sides when either one breaks off: a song Navidrome stops
+      // sending must fail in the player rather than hang there.
+      pipeline(upstreamRes, res, (err) => {
+        if (err) res.destroy()
+      })
     },
   )
 
+  // The listener skipped on or closed the page: stop Navidrome too, or it
+  // keeps the file open (or a transcode running) for nobody.
+  res.on('close', () => {
+    if (!res.writableFinished) upstreamReq.destroy()
+  })
+
   upstreamReq.on('error', (err) => {
+    if (res.headersSent || res.destroyed) {
+      res.destroy()
+      return
+    }
     res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' })
     res.end(
       `Kultr could not reach Navidrome at ${UPSTREAM}\n\n${err.message}\n\n` +
@@ -115,18 +159,21 @@ function proxy(req, res) {
     )
   })
 
+  req.on('error', () => upstreamReq.destroy())
   req.pipe(upstreamReq)
 }
 
 function serveFile(res, filePath, { immutable = false } = {}) {
   const type = MIME[extname(filePath).toLowerCase()] ?? 'application/octet-stream'
-  const headers = { 'Content-Type': type }
+  const headers = { ...SECURITY_HEADERS, 'Content-Type': type }
   if (immutable) headers['Cache-Control'] = 'public, max-age=31536000, immutable'
   else if (filePath.endsWith('sw.js')) headers['Cache-Control'] = 'no-cache'
   else headers['Cache-Control'] = 'no-cache'
 
   res.writeHead(200, headers)
-  createReadStream(filePath).pipe(res)
+  pipeline(createReadStream(filePath), res, (err) => {
+    if (err) res.destroy()
+  })
 }
 
 const server = createServer((req, res) => {
@@ -155,7 +202,7 @@ const server = createServer((req, res) => {
   // Resolve inside DIST only — normalize first so "../" cannot escape.
   const relative = normalize(pathname).replace(/^(\.\.[/\\])+/, '')
   let filePath = join(DIST, relative)
-  if (!filePath.startsWith(DIST)) {
+  if (filePath !== DIST && !filePath.startsWith(DIST.endsWith(sep) ? DIST : DIST + sep)) {
     res.writeHead(403).end('Forbidden')
     return
   }

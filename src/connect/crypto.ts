@@ -137,11 +137,40 @@ export async function openBox(id: string, mine: KeyPair, giver: string, box: str
   return JSON.parse(plain.decode(await decrypt(key, fromBase64url(box), `allow:${id}`)))
 }
 
-/** Four digits both screens show while a device asks to be let in, so you can see it is the same one. */
-export async function checkNumber(pub: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', fromBase64url(pub)))
-  return String(((digest[0] << 16) | (digest[1] << 8) | digest[2]) % 10000).padStart(4, '0')
+const CHECK = 'kultr/check/2'
+
+const sha256 = async (value: Bytes): Promise<Bytes> => new Uint8Array(await crypto.subtle.digest('SHA-256', value))
+
+/**
+ * What a device says before anything else when it asks to be let in: it ties
+ * the device to its key and to `r` (16 random bytes) without showing them.
+ */
+export const commitment = async (pub: string, r: Bytes): Promise<string> => toBase64url(await sha256(joined(fromBase64url(pub), r)))
+
+/**
+ * The group's answer to it. Only a device that has the group's secret can
+ * work it out, and only for this while (`step`), so nobody can collect
+ * answers beforehand. The same on every device of the group.
+ */
+export function checkAnswer(secret: Bytes, c: string, step: number): Promise<Bytes> {
+  const when = new DataView(new ArrayBuffer(8))
+  when.setBigUint64(0, BigInt(step))
+  return hkdf(secret, CHECK, joined(fromBase64url(c), new Uint8Array(when.buffer)))
 }
+
+/**
+ * Six digits both screens show, so you can see it is the same device. When
+ * the asking device had to settle on its key it couldn't know the answer, and
+ * the answer was given before the key was shown: nobody in between gets to
+ * try keys until the number fits.
+ */
+export async function checkNumber(c: string, r: Bytes, answer: Bytes): Promise<string> {
+  const digest = await sha256(joined(utf8(CHECK), fromBase64url(c), r, answer))
+  return String(new DataView(digest.buffer).getUint32(0) % 1_000_000).padStart(6, '0')
+}
+
+/** 123 456 */
+export const showNumber = (number: string): string => number.replace(/(.{3})(?=.)/g, '$1 ')
 
 // ------------------------------------------------------------------- codes --
 

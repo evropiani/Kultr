@@ -62,7 +62,8 @@ export interface EditingBridge {
   learn(profileId: string, serverPrefix: string, remotePrefix: string): Promise<FileConnection | null>
   open(profileId: string): Promise<string>
   size(session: string, path: string): Promise<number | null>
-  replace(session: string, path: string, bytes: Bytes, onProgress?: (fraction: number) => void): Promise<boolean>
+  /** `unsure` says, in words, that nobody knows how the swap ended; null when the file is replaced. */
+  replace(session: string, path: string, bytes: Bytes, onProgress?: (fraction: number) => void): Promise<{ unsure: string | null }>
   close(session: string): Promise<boolean>
   navidromeLocation(serverUrl: string, username: string, password: string, songId: string): Promise<ServerLocation | null>
   replaceLocal(root: string, rel: string, bytes: Bytes): Promise<boolean>
@@ -357,13 +358,17 @@ export async function saveEdited(
   }
   if (!target) throw new EditError(t("Kultr isn't connected to your server's files."))
   const backup = await b.addBackup({ profileId, songId: song.id, title: song.title, artist: song.artist, remotePath: target.path, local: false, extension }, original)
+  let answer: { unsure: string | null }
   try {
-    await b.replace(target.session.id, target.path, edited, onProgress)
+    answer = await b.replace(target.session.id, target.path, edited, onProgress)
   } catch (err) {
+    // The original is in its place on the server, so the copy can go.
     await b.removeBackup(backup.id).catch(() => null)
     throw err
   }
   useEditing.getState().bump()
+  // Nobody knows how it ended: the copy may be the only original left, so it stays.
+  if (answer.unsure) throw new EditError(answer.unsure)
 }
 
 /**
@@ -423,7 +428,8 @@ export async function restoreBackup(backup: EditBackup): Promise<void> {
   if (backup.profileId !== useAuth.getState().activeId) throw new EditError(t('Switch to the server this song is on to put it back.'))
   const session = await openFiles()
   try {
-    await b.replace(session.id, backup.remotePath, bytes)
+    const { unsure } = await b.replace(session.id, backup.remotePath, bytes)
+    if (unsure) throw new EditError(unsure)
   } finally {
     await session.close()
   }

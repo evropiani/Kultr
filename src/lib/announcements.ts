@@ -76,6 +76,10 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
+/** An address with a scheme (https://, altstore://…), and not one that would run or show something as Kultr's own page. */
+const isLink = (link: string): boolean =>
+  /^[a-z][a-z0-9+.-]*:/i.test(link) && !/^(javascript|data|vbscript|blob|file|about|filesystem):/i.test(link)
+
 /** Whether `item` is meant for `app` on `platform` at `version`. */
 export function fits(item: Announcement, app: string, platform: string, version: string): boolean {
   const listed = (names: string[] | undefined, name: string) =>
@@ -127,7 +131,7 @@ export function parseAnnouncements(text: string): Announcement[] | null {
       id,
       title,
       body: word(fields.body) ?? '',
-      link: link && /^[a-z][a-z0-9+.-]*:/i.test(link) ? link : undefined,
+      link: link && isLink(link) ? link : undefined,
       button: word(fields.button),
       apps: names('apps'),
       platforms: names('platforms'),

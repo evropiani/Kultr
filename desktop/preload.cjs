@@ -5,7 +5,7 @@
 
 const { contextBridge, ipcRenderer } = require('electron')
 
-const info = ipcRenderer.sendSync('kultr:info')
+const info = ipcRenderer.sendSync('kultr:info') ?? {}
 
 /** Calls the main process; its own messages come back as they are, not wrapped by Electron. */
 const call = async (channel, ...args) => {

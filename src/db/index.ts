@@ -28,6 +28,27 @@ export interface PlayHistoryEntry {
    * that were never meant to be sent (scrobbling off) and on older records.
    */
   pending?: boolean
+  /**
+   * The profile (server) it was played on. A play that waits is only ever
+   * sent there: song ids mean nothing on another server. Absent on older ones.
+   */
+  owner?: string
+}
+
+/**
+ * What a downloaded song is called and which library it came from, kept apart
+ * from the library: a song that is gone from the server is gone from the
+ * mirror too, and only this still knows what the download is.
+ */
+export interface OfflineInfo {
+  songId: string
+  /** The profile (server) it was downloaded from. */
+  owner?: string
+  title: string
+  artist?: string
+  album?: string
+  duration?: number
+  suffix?: string
 }
 
 export interface OfflineTrack {
@@ -57,6 +78,8 @@ export interface SyncState {
    * so songs from one library never turn up in another.
    */
   owner?: string
+  /** The last sync could not read everything, so the next check tries again. */
+  incomplete?: boolean
 }
 
 interface KultrDB extends DBSchema {
@@ -181,6 +204,49 @@ export async function putSongs(songs: Song[]): Promise<void> {
   await tx.done
 }
 
+/**
+ * Stores what was read for these albums: their songs, in place of the ones
+ * stored for them before. A song that left an album leaves the library with
+ * it, unless one of the others read here has it.
+ */
+export async function putAlbumSongs(albums: { id: string; songs: Song[] }[]): Promise<void> {
+  if (!albums.length) return
+  const database = await db()
+  const tx = database.transaction(['songs', 'albums'], 'readwrite')
+  const songs = tx.objectStore('songs')
+  const store = tx.objectStore('albums')
+  const arriving = new Set(albums.flatMap((album) => album.songs.map((song) => song.id)))
+  const before = await Promise.all(albums.map((album) => songs.index('albumId').getAllKeys(album.id)))
+  await Promise.all(before.flat().filter((id) => !arriving.has(id)).map((id) => songs.delete(id)))
+  await Promise.all(albums.flatMap((album) => album.songs.map((song) => songs.put(song))))
+  await Promise.all(
+    albums.map(async ({ id, songs: read }) => {
+      const album = await store.get(id)
+      const own = new Set(read.filter((song) => song.albumId === id).map((song) => song.id))
+      if (album) await store.put({ ...album, kultrSongs: own.size })
+    }),
+  )
+  await tx.done
+}
+
+/** How many songs are stored for each of these albums. */
+export async function songCounts(albumIds: string[]): Promise<Map<string, number>> {
+  const tx = (await db()).transaction('songs')
+  const index = tx.store.index('albumId')
+  const found = await Promise.all(albumIds.map((id) => index.count(id)))
+  await tx.done
+  return new Map(albumIds.map((id, i) => [id, found[i]]))
+}
+
+/** The ids of the songs stored for these albums. */
+export async function songIdsOfAlbums(albumIds: string[]): Promise<string[]> {
+  const tx = (await db()).transaction('songs')
+  const index = tx.store.index('albumId')
+  const found = await Promise.all(albumIds.map((id) => index.getAllKeys(id)))
+  await tx.done
+  return found.flat()
+}
+
 export async function putAlbums(albums: Album[]): Promise<void> {
   if (!albums.length) return
   const database = await db()
@@ -210,6 +276,10 @@ export async function putPlaylists(playlists: Playlist[]): Promise<void> {
 /** Add or replace one playlist, leaving the rest. */
 export async function putPlaylist(playlist: Playlist): Promise<void> {
   await (await db()).put('playlists', playlist)
+}
+
+export async function deletePlaylist(id: string): Promise<void> {
+  await (await db()).delete('playlists', id)
 }
 
 export async function putGenres(genres: Genre[]): Promise<void> {
@@ -423,6 +493,37 @@ export async function allOffline(): Promise<OfflineTrack[]> {
   return (await db()).getAll('offline')
 }
 
+const OFFLINE_INFO = 'offline:'
+
+/** Remember what these downloads are called, whatever happens to the library. */
+export async function putOfflineInfo(infos: OfflineInfo[]): Promise<void> {
+  if (!infos.length) return
+  const tx = (await db()).transaction('meta', 'readwrite')
+  await Promise.all(infos.map((info) => tx.store.put(info, OFFLINE_INFO + info.songId)))
+  await tx.done
+}
+export async function deleteOfflineInfo(songId: string): Promise<void> {
+  await (await db()).delete('meta', OFFLINE_INFO + songId)
+}
+/** What is known of every download, by song id. */
+export async function allOfflineInfo(): Promise<Map<string, OfflineInfo>> {
+  const rows = (await (await db()).getAll('meta', IDBKeyRange.bound(OFFLINE_INFO, OFFLINE_INFO + '\uffff'))) as OfflineInfo[]
+  return new Map(rows.map((row) => [row.songId, row]))
+}
+
+/** A server's profile got another id (its address changed): what was kept for it follows. */
+export async function renameOwner(from: string, to: string): Promise<void> {
+  const infos = [...(await allOfflineInfo()).values()].filter((info) => info.owner === from)
+  await putOfflineInfo(infos.map((info) => ({ ...info, owner: to })))
+  const tx = (await db()).transaction('history', 'readwrite')
+  let cursor = await tx.store.openCursor()
+  while (cursor) {
+    if (cursor.value.pending && cursor.value.owner === from) await cursor.update({ ...cursor.value, owner: to })
+    cursor = await cursor.continue()
+  }
+  await tx.done
+}
+
 /** Which of these ids already have audio stored. */
 export async function offlineIdSet(): Promise<Set<string>> {
   return new Set((await (await db()).getAllKeys('offline')) as string[])
@@ -465,6 +566,8 @@ export async function clearLibrary(): Promise<void> {
     database.clear('artists'),
     database.clear('playlists'),
     database.clear('genres'),
+    // How far plays were read back belongs to the library that goes.
+    database.delete('meta', 'listeningPulledThrough'),
   ])
   await setSyncState(EMPTY_SYNC_STATE)
 }

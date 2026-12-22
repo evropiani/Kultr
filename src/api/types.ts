@@ -51,6 +51,8 @@ export interface Song {
     trackPeak?: number
     albumPeak?: number
   }
+  /** Kultr-only: a download the server no longer has, so it only plays from here. */
+  kultrOffline?: boolean
   /**
    * Kultr-only: play this exact URL instead of building a Subsonic stream URL.
    * Used for internet radio stations, which are not library tracks.
@@ -87,6 +89,12 @@ export interface Album {
   song?: Song[]
   isCompilation?: boolean
   discTitles?: { disc: number; title: string }[]
+  /**
+   * Kultr's own, in the local mirror: how many of its songs were read, or -1
+   * while they still have to be. An album whose songs did not arrive (the
+   * connection dropped) is read again by the next sync because of it.
+   */
+  kultrSongs?: number
 }
 
 export interface Artist {

@@ -112,6 +112,8 @@ export function Settings() {
   const [confirmReset, setConfirmReset] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   const [confirmServerExport, setConfirmServerExport] = useState(false)
+  /** A stylesheet that came with an imported file, waiting for a yes. */
+  const [offeredCss, setOfferedCss] = useState<string | null>(null)
   const toast = useToast()
   const importInput = useRef<HTMLInputElement>(null)
   const canEditSongs = useEditingAvailable()
@@ -121,6 +123,7 @@ export function Settings() {
       const result = readSettingsFile(JSON.parse(await file.text()))
       settings.merge(result.patch)
       engine.applyEq()
+      if (result.customCss && result.customCss !== settings.customCss) setOfferedCss(result.customCss)
       const added = result.servers.length ? auth.importProfiles(result.servers) : 0
       const extra = result.skipped.length ? t(', %@ skipped', result.skipped.length) : ''
       const servers = added ? t(added === 1 ? ', %@ server added' : ', %@ servers added', added) : ''
@@ -1202,6 +1205,30 @@ export function Settings() {
           {t("The file will list the name and address of %@. Usernames and passwords are", servers.length === 1 ? t("your server") : t("each of your %@ servers", servers.length))}{' '}<strong>{t("never")}</strong> {' '}{t("included, so nobody could sign in with it — but the addresses say where your music lives, and for a server reachable from the internet that is worth keeping to yourself.")}</p>
         <p className="row__hint" style={{ fontSize: 13, marginTop: 10 }}>
           <strong>{t("Do not share this file.")}</strong> {' '}{t("Use the plain export if you want something you can pass on or paste into an issue.")}</p>
+      </Modal>
+
+      <Modal
+        open={offeredCss !== null}
+        onClose={() => setOfferedCss(null)}
+        title={t("Use the custom CSS in this file too?")}
+        footer={
+          <>
+            <button className="pill" onClick={() => setOfferedCss(null)}>
+              {t("Leave it out")}</button>
+            <button
+              className="pill pill-accent"
+              onClick={() => {
+                if (offeredCss) settings.set('customCss', offeredCss)
+                setOfferedCss(null)
+              }}
+            >
+              {t("Use it")}</button>
+          </>
+        }
+      >
+        <p className="row__hint" style={{ marginBottom: 10 }}>
+          {t("The settings are imported. The file also has its own stylesheet, which can change how everything in Kultr looks and load pictures from other sites. Only use it if it is yours or you trust where the file came from.")}</p>
+        <pre className="codebox" style={{ maxHeight: 220, overflow: 'auto', whiteSpace: 'pre-wrap' }}>{offeredCss}</pre>
       </Modal>
 
       <Modal

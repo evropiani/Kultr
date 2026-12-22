@@ -9,12 +9,15 @@ import { planTransition, type TransitionPlan } from '@/audio/injekt'
 import { karouselNext } from '@/audio/karouselMusic'
 import { calmestFirst as orderCalmestFirst, needsAnalysis, stationName, stationPicks, type Station } from '@/audio/stations'
 import { stationPool } from '@/lib/stationLibrary'
+import type { RepeatMode } from '@/lib/queue'
+import { addToUnshuffled, nextIndex, positionOf, sessionWindow } from '@/lib/queue'
 import { settings, useSettings } from './settings'
+import { useAuth } from './auth'
 import { useToast } from './ui'
 import { remote } from '@/connect/remote'
 import { t } from '@/i18n'
 
-export type RepeatMode = 'off' | 'all' | 'one'
+export type { RepeatMode } from '@/lib/queue'
 
 /** The shuffle button's three states. Karousel keeps shuffle as it was. */
 export type ShuffleMode = 'off' | 'shuffle' | 'karousel'
@@ -130,8 +133,7 @@ function persistSession(): void {
     const state = usePlayer.getState()
     try {
       const payload: SavedSession = {
-        queue: state.queue.slice(0, 500),
-        index: state.index,
+        ...sessionWindow(state.queue, state.index),
         position: engine.currentTime,
         source: state.source,
       }
@@ -192,12 +194,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   peekNext() {
-    const { queue, index, repeat } = get()
-    if (!queue.length) return null
-    if (repeat === 'one') return queue[index] ?? null
-    if (index + 1 < queue.length) return queue[index + 1]
-    if (repeat === 'all') return queue[0] ?? null
-    return null
+    const next = nextIndex(get())
+    return next === null ? null : get().queue[next] ?? null
   },
 
   init() {
@@ -225,15 +223,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         if (reason === 'transition') {
           // The engine already swapped decks; move the pointer to match.
           const state = get()
-          const nextIdx =
-            state.repeat === 'one'
-              ? state.index
-              : state.index + 1 < state.queue.length
-                ? state.index + 1
-                : state.repeat === 'all'
-                  ? 0
-                  : state.index
-          set({ index: nextIdx, currentTime: 0 })
+          set({ index: nextIndex(state) ?? state.index, currentTime: 0 })
           onTrackStarted(get())
         } else {
           void get().next(false)
@@ -310,8 +300,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       index = result.index
     }
     set({ queue, index, unshuffled, source, transition: null })
-    await engine.play(queue[index])
-    onTrackStarted(get())
+    if (await engine.play(queue[index])) onTrackStarted(get())
   },
 
   async playSong(song, source = '') {
@@ -330,6 +319,14 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const state = get()
     if (!state.queue.length) return
 
+    // Only the end of a track counts: skipping on yourself keeps the timer.
+    if (!manual && state.sleepTimerAfterTrack) {
+      state.setSleepTimer(null)
+      engine.pause()
+      useToast.getState().show(t("Sleep timer: stopped at the end of the track."), 'info')
+      return
+    }
+
     let nextIdx: number | null = null
     if (state.repeat === 'one' && !manual) nextIdx = state.index
     else if (state.index + 1 < state.queue.length) nextIdx = state.index + 1
@@ -347,18 +344,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       return
     }
 
-    if (get().sleepTimerAfterTrack) {
-      get().setSleepTimer(null)
-      engine.pause()
-      useToast.getState().show(t("Sleep timer: stopped at the end of the track."), 'info')
-      return
-    }
-
     set({ index: nextIdx, transition: null })
     const song = get().queue[nextIdx]
     const fade = manual && settings().crossfadeOnSkip ? Math.min(settings().crossfadeSeconds, 2) : 0
-    await engine.skipTo(song, { fade })
-    onTrackStarted(get())
+    if (await engine.skipTo(song, { fade })) onTrackStarted(get())
   },
 
   async previous() {
@@ -374,8 +363,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       state.index - 1 >= 0 ? state.index - 1 : state.repeat === 'all' ? state.queue.length - 1 : 0
     set({ index: prevIdx, transition: null })
     const fade = settings().crossfadeOnSkip ? Math.min(settings().crossfadeSeconds, 2) : 0
-    await engine.skipTo(state.queue[prevIdx], { fade })
-    onTrackStarted(get())
+    if (await engine.skipTo(state.queue[prevIdx], { fade })) onTrackStarted(get())
   },
 
   seek(seconds) {
@@ -407,9 +395,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       set({ shuffle: true, unshuffled, queue: result.queue, index: result.index })
     } else if (state.unshuffled) {
       const current = state.queue[state.index]
-      const restored = state.unshuffled
-      const index = current ? Math.max(0, restored.findIndex((s) => s.id === current.id)) : 0
-      set({ shuffle: false, queue: restored, unshuffled: null, index })
+      const found = positionOf(state.unshuffled, current)
+      // What is playing always stays in the queue, even if the old order doesn't know it.
+      const restored = current && found < 0 ? [current, ...state.unshuffled] : state.unshuffled
+      set({ shuffle: false, queue: restored, unshuffled: null, index: Math.max(0, found) })
     } else {
       set({ shuffle: false })
     }
@@ -458,8 +447,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (index < 0 || index >= state.queue.length) return
     set({ index, transition: null })
     const fade = settings().crossfadeOnSkip ? Math.min(settings().crossfadeSeconds, 2) : 0
-    await engine.skipTo(state.queue[index], { fade })
-    onTrackStarted(get())
+    if (await engine.skipTo(state.queue[index], { fade })) onTrackStarted(get())
   },
 
   enqueue(songs, position = 'end') {
@@ -477,7 +465,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       if (position === 'next') queue.splice(state.index + 1, 0, ...songs)
       else if (karouselFrom >= 0) queue.splice(karouselFrom, 0, ...songs)
       else queue.push(...songs)
-      set({ queue })
+      set({ queue, unshuffled: addToUnshuffled(state.unshuffled, songs, state.current(), position) })
       engine.clearPendingTransition()
     }
     useToast
@@ -496,7 +484,13 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     if (index === state.index) return
     if (remote.player) return remote.player.removeAt(index)
     const queue = state.queue.filter((_, i) => i !== index)
-    set({ queue, index: index < state.index ? state.index - 1 : state.index })
+    // Gone from the order before shuffling too, or it would be back when shuffle goes off.
+    const gone = state.unshuffled ? positionOf(state.unshuffled, state.queue[index]) : -1
+    set({
+      queue,
+      index: index < state.index ? state.index - 1 : state.index,
+      unshuffled: state.unshuffled?.filter((_, i) => i !== gone) ?? null,
+    })
     engine.clearPendingTransition()
   },
 
@@ -526,14 +520,17 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   setSleepTimer(minutes, afterTrack = false) {
-    if (minutes === null && !afterTrack) {
-      set({ sleepTimerEndsAt: null, sleepTimerAfterTrack: false })
-      return
+    const before = get().sleepTimerAfterTrack
+    if (minutes === null && !afterTrack) set({ sleepTimerEndsAt: null, sleepTimerAfterTrack: false })
+    else {
+      set({
+        sleepTimerEndsAt: minutes ? Date.now() + minutes * 60_000 : null,
+        sleepTimerAfterTrack: afterTrack,
+      })
     }
-    set({
-      sleepTimerEndsAt: minutes ? Date.now() + minutes * 60_000 : null,
-      sleepTimerAfterTrack: afterTrack,
-    })
+    // A mix into the next track would start before this one ends, so there is
+    // none while the timer waits for the end of the track.
+    if (before !== get().sleepTimerAfterTrack) engine.clearPendingTransition()
   },
 
   async playStation(station) {
@@ -605,10 +602,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     if (engine.mixNow()) return true
     // Not planned yet: a short crossfade instead of a cut.
-    const nextIdx = state.index + 1
+    const nextIdx = nextIndex(state) ?? state.index
     set({ index: nextIdx, transition: null })
-    await engine.skipTo(state.queue[nextIdx], { fade: Math.max(3, Math.min(8, settings().crossfadeSeconds || 6)) })
-    onTrackStarted(get())
+    const fade = Math.max(3, Math.min(8, settings().crossfadeSeconds || 6))
+    if (await engine.skipTo(state.queue[nextIdx], { fade })) onTrackStarted(get())
     return true
   },
 
@@ -627,7 +624,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     })
     const song = get().current()
     if (!song) return
-    await engine.play(song, { startAt: position, autoplay: play })
+    if (!(await engine.play(song, { startAt: position, autoplay: play }))) return
     set({ currentTime: position, duration: song.duration ?? 0 })
     if (play) onTrackStarted(get())
     else {
@@ -654,9 +651,10 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       })
       const song = get().current()
       if (song) {
-        await engine.play(song, { startAt: saved.position ?? 0, autoplay: false })
-        set({ currentTime: saved.position ?? 0, duration: song.duration ?? 0 })
-        setMediaSessionMetadata(song)
+        if (await engine.play(song, { startAt: saved.position ?? 0, autoplay: false })) {
+          set({ currentTime: saved.position ?? 0, duration: song.duration ?? 0 })
+          setMediaSessionMetadata(song)
+        }
       }
     } catch {
       /* corrupt session; ignore */
@@ -712,6 +710,7 @@ async function submitScrobble(song: Song, seconds: number, completed: boolean): 
     completed,
     source: usePlayer.getState().source,
     pending: send || undefined,
+    owner: useAuth.getState().activeId ?? undefined,
   }).catch(() => undefined)
 
   // Counted locally straight away, so the home page and the Listening page
@@ -899,6 +898,8 @@ async function prepareNextTransition(): Promise<void> {
   preparing = true
   try {
     const state = usePlayer.getState()
+    // It stops at the end of this track, so there is nothing to mix into.
+    if (state.sleepTimerAfterTrack) return
     let next = state.peekNext()
 
     if (!next && keepsGoing()) {
@@ -916,7 +917,7 @@ async function prepareNextTransition(): Promise<void> {
     // Bail out if the track or what follows it changed while we were planning.
     const fresh = usePlayer.getState()
     if (fresh.current()?.id !== current.id || fresh.peekNext()?.id !== next.id) return
-    if (prepareAgain) return
+    if (prepareAgain || fresh.sleepTimerAfterTrack) return
     engine.setPendingTransition(next, plan)
     usePlayer.setState({ lastPlan: { plan, fromId: current.id } })
   } catch (err) {
@@ -986,12 +987,24 @@ function updatePositionState(currentTime: number, duration: number): void {
 
 function setupMediaSession(get: () => PlayerState): void {
   if (!('mediaSession' in navigator)) return
+  // Play only ever starts and Pause only ever stops. A headset or the system
+  // can send either one when Kultr is already there (a call ending, say), and
+  // toggling would then do the opposite of what was pressed.
+  const playing = () => get().playback === 'playing' || get().playback === 'loading'
+  const pause = () => {
+    if (playing()) void get().toggle()
+  }
   const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
-    ['play', () => void get().toggle()],
-    ['pause', () => void get().toggle()],
+    [
+      'play',
+      () => {
+        if (!playing()) void get().toggle()
+      },
+    ],
+    ['pause', pause],
     ['previoustrack', () => void get().previous()],
     ['nexttrack', () => void get().next(true)],
-    ['stop', () => engine.pause()],
+    ['stop', pause],
     [
       'seekto',
       (details) => {

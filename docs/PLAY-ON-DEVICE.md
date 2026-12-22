@@ -19,7 +19,8 @@ on the iPhone and on Android, at home or away.
 2. Devices signed in to the **same Navidrome account** find each other. The
    first one is linked at once; every further one asks, and a linked device
    shows **Allow this device?** with a number. Allow it when both show the
-   same number. That is needed once per device.
+   same number, then say yes on the new one, which asks **Did you just allow
+   this device?** That is needed once per device.
 3. **Without the same account** (another account, or music on the computer or
    phone itself), link with a code: **Show a code** on one device, **Enter a
    code** on the other.
@@ -63,11 +64,16 @@ always.
 
 Everyone you allow can see what your devices play and control them, so allow
 only your own. Someone who knows your Navidrome login, or administers the
-server, can make a device ask, but not let it in.
+server, can make a device ask, but not let it in, and can't make the numbers
+match. They can also change the hidden playlist the devices find each other
+through, so that yours ask in a group of theirs. That is why a new device asks
+whether it was you who allowed it: **say no if you didn't just press Allow**.
 
 Removing a device gives the others a new key, so the removed one can't listen
 any more. Devices that don't have Kultr open at that moment have to be
-allowed once more.
+allowed once more; ones that were linked with a code need a new code, and
+until then they are alone in the old group with the removed one. Kultr has to
+reach your server for it: when it can't, nothing is removed.
 
 ---
 
@@ -92,9 +98,9 @@ Text messages, JSON:
 | app | `{"m":"…","to":"…"}` | To one connection. |
 | app | `ping` | Answered with `pong`. Every 45 seconds; no answer within 10 means the connection is gone. |
 
-At most 16 connections a room, 512 KB a message and 10 messages a second
-(80 in a burst). Reconnect after 1 second, twice as long each time, up to 5
-minutes.
+At most 16 connections a room, 512 KB a message and 200 messages at once, with
+3 a second coming back; at most 20 new connections a minute from one address.
+Reconnect after 1 second, twice as long each time, up to 5 minutes.
 
 ### Keys
 
@@ -140,19 +146,44 @@ minutes. A device linked by a code never looks at the playlist.
 
 With the link key (`l`):
 
-- `ask` `{id, name, os, pub}`: `id` is the device's own, `os` one of `web`,
-  `desktop`, `ios`, `android`, `pub` a P-256 public key (65 bytes,
-  uncompressed) made for this. Sent on connecting and whenever someone joins.
-- `allow` `{to, pub, box}`: `to` is the asking device's `id`, `pub` the
-  answering device's P-256 key made for this answer. The box is
-  base64url(nonce ‖ AES-256-GCM of `{"s": base64url(S), "p": base64url(P)}` ‖
-  tag) with additional data `allow:<id>` and the key HKDF(ECDH secret, salt
-  asking `pub` ‖ answering `pub`, info `kultr/allow/1`).
-- `deny` `{to}`.
+1. The asking device makes a P-256 key pair and 16 random bytes `r`, and
+   works out its question `c` = base64url(SHA-256(`pub` ‖ `r`)), where `pub` is
+   the public key (65 bytes, uncompressed). It sends `ask` `{id, name, os, c}`:
+   `id` is the device's own, `os` one of `web`, `desktop`, `ios`, `android`.
+2. Every device of the group answers `check` `{to, c, t, a}`, to that
+   connection only. `t` is the time in steps of ten minutes (Unix seconds /
+   600, rounded down) and `a` = base64url(HKDF(`S`, info `kultr/check/2`, salt
+   `c` ‖ `t`)), with `c` as its 32 bytes and `t` as 8 bytes, big-endian. All
+   devices of a group arrive at the same `a`, and nobody without `S` does.
+3. The asking device takes the first `check` for its `c` and no other, and
+   sends `ask` again, now `{id, name, os, c, pub, r, t}`. It repeats what it
+   has got to on connecting and whenever someone joins; when the answer is
+   older than nine minutes it begins anew with another key.
+4. The others make sure that `c` comes from `pub` and `r` and that `t` is at
+   most one step away from now, work out `a` themselves, and show **Allow this
+   device?** Both sides show the same six digits: the first four bytes
+   (big-endian) of SHA-256(`kultr/check/2` ‖ `c` ‖ `r` ‖ `a`), modulo 1,000,000.
+5. `allow` `{to, c, pub, box}` or `deny` `{to, c}`. `pub` is the answering
+   device's P-256 key made for this answer. The box is base64url(nonce ‖
+   AES-256-GCM of `{"s": base64url(S), "p": base64url(P)}` ‖ tag) with
+   additional data `allow:<id>` and the key HKDF(ECDH secret, salt asking
+   `pub` ‖ answering `pub`, info `kultr/allow/1`).
+6. The asking device only accepts an `S` that gives the `a` it was sent, and,
+   when it asked through the playlist, one that leads to the room it asked in.
+   When it asked through the playlist it then asks **Did you just allow this
+   device?**, with the number, and joins only on yes.
 
-Both show the number SHA-256(`pub` of `ask`): its first three bytes, modulo
-10,000, four digits. A device that asked through the playlist only accepts an
-`S` that leads to the room it asked in.
+Why in these steps: everyone who can read the playlist can take part in this
+room. If the number came from the key alone, they could try keys until theirs
+gives the same number. Like this they have to settle on a key before they learn
+the number that comes with it, and only get to do that 30 times in ten minutes:
+a device answers at most 30 different questions in that time. It shows at most
+five requests, one for each connection, and forgets them when that connection
+leaves. The playlist can also be pointed at someone else's group, and only the
+person can tell that apart from their own, hence the last question.
+
+Kultr up to 1.18 (iPhone 2.4, Android 2.5) sent `ask` with only a `pub`. That
+isn't answered any more; devices that are linked already stay linked.
 
 ### In the group
 
@@ -190,7 +221,8 @@ With the message key (`g`):
   songs the device doesn't have, `why` is `blocked` (a browser tab nobody has
   clicked), `missing` or `failed`.
 - `removed` `{to}`: the device with this `id` was removed; it forgets the
-  group and switches the feature off.
+  group and switches the feature off. The playlist names the new room before
+  anyone is told, and if it can't be written, nobody is removed.
 - `moved` `{to, pub, box}`: a device was removed and the group has a new `S`
   and `P`, boxed for the device `to` as in `allow`, with the `pub` of its
   `hello`.

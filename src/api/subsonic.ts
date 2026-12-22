@@ -39,6 +39,28 @@ export class NetworkError extends Error {
   }
 }
 
+/**
+ * The error in an answer that should have been a file. Subsonic servers
+ * refuse a download or a stream with status 200 and an error in JSON or XML,
+ * which is no song. Null when the answer isn't one of those.
+ */
+export async function refusedAnswer(response: Response): Promise<Error | null> {
+  const type = response.headers.get('content-type') ?? ''
+  if (!/json|xml|html/i.test(type)) return null
+  const text = await response.text().catch(() => '')
+  try {
+    const error = (JSON.parse(text) as { 'subsonic-response'?: { error?: { code?: number; message?: string } } })[
+      'subsonic-response'
+    ]?.error
+    if (error) return new SubsonicApiError(error.code ?? 0, error.message ?? '')
+  } catch {
+    const code = /<error[^>]*\bcode="(\d+)"/.exec(text)?.[1]
+    const message = /<error[^>]*\bmessage="([^"]*)"/.exec(text)?.[1]
+    if (code) return new SubsonicApiError(Number(code), message ?? '')
+  }
+  return new Error(t("The server didn't send the song."))
+}
+
 /** Human-readable explanations for the Subsonic error codes Navidrome uses. */
 export function describeError(err: unknown): string {
   if (err instanceof SubsonicApiError) {

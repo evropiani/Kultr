@@ -58,7 +58,10 @@ export interface DesktopBridge {
   version: string
   platform: string
   pickFolder(): Promise<{ path: string; name: string } | null>
-  listFiles(root: string, extensions: string[]): Promise<{ rel: string; size: number; modified: number }[]>
+  listFiles(
+    root: string,
+    extensions: string[],
+  ): Promise<{ files: { rel: string; size: number; modified: number }[]; unreadable: string[] }>
   /** A URL the page can play or fetch (with ranges) for a file in a folder. */
   fileUrl(root: string, rel: string): string
   /** Stop letting the page read a folder (after it is removed from Kultr). */
@@ -199,40 +202,55 @@ export async function requestFolderAccess(folder: MusicFolder): Promise<boolean>
   }
 }
 
-/** Every file in the folder and the folders inside it (audio and cover pictures). */
-export async function listFiles(folder: MusicFolder): Promise<FoundFile[]> {
+/**
+ * Every file in the folder and the folders inside it (audio and cover
+ * pictures), and which of the folders and files inside can't be read right
+ * now. Throws when the folder itself can't be read (its drive is unplugged).
+ */
+export async function listFiles(folder: MusicFolder): Promise<{ files: FoundFile[]; unreadable: string[] }> {
   if (folder.kind === 'desktop') {
     const bridge = desktop()
-    if (!bridge || !folder.path) return []
-    const rows = await bridge.listFiles(folder.path, [...Object.keys(AUDIO_TYPES), ...IMAGE_EXTENSIONS])
-    return rows.map((row) => ({
-      path: `${folder.id}/${row.rel}`,
-      rel: row.rel,
-      name: row.rel.split('/').pop() ?? row.rel,
-      size: row.size,
-      modified: row.modified,
-    }))
+    if (!bridge || !folder.path) throw new Error(`${folder.name} cannot be read here`)
+    const { files, unreadable } = await bridge.listFiles(folder.path, [...Object.keys(AUDIO_TYPES), ...IMAGE_EXTENSIONS])
+    return {
+      files: files.map((row) => ({
+        path: `${folder.id}/${row.rel}`,
+        rel: row.rel,
+        name: row.rel.split('/').pop() ?? row.rel,
+        size: row.size,
+        modified: row.modified,
+      })),
+      unreadable,
+    }
   }
   const out: FoundFile[] = []
+  const unreadable: string[] = []
   const walk = async (dir: Dir, prefix: string, depth: number) => {
     if (depth > 24) return
     for await (const entry of dir.values()) {
       if (entry.name.startsWith('.')) continue
       const rel = prefix ? `${prefix}/${entry.name}` : entry.name
-      if (entry.kind === 'directory') await walk(entry, rel, depth + 1)
-      else if (isAudio(entry.name) || isImage(entry.name)) {
+      if (entry.kind === 'directory') {
+        try {
+          await walk(entry, rel, depth + 1)
+        } catch (err) {
+          if ((err as Error)?.name !== 'NotFoundError') unreadable.push(rel)
+        }
+      } else if (isAudio(entry.name) || isImage(entry.name)) {
         try {
           const file = await entry.getFile()
           out.push({ path: `${folder.id}/${rel}`, rel, name: entry.name, size: file.size, modified: file.lastModified })
-        } catch {
-          /* gone or unreadable since it was listed */
+        } catch (err) {
+          // Gone since it was listed, or there but not readable right now.
+          if ((err as Error)?.name !== 'NotFoundError') unreadable.push(rel)
         }
       }
     }
   }
   const root = await rootOf(folder)
-  if (root) await walk(root, '', 0)
-  return out
+  if (!root) throw new Error(`${folder.name} cannot be read`)
+  await walk(root, '', 0)
+  return { files: out, unreadable }
 }
 
 async function fileHandle(folder: MusicFolder, rel: string): Promise<FileH> {

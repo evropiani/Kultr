@@ -14,6 +14,6 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // New connections per address, so one visitor can't use up the day's allowance.
   "ratelimits": [
-    { "name": "CONNECTS", "namespace_id": "4180", "simple": { "limit": 40, "period": 60 } }
+    { "name": "CONNECTS", "namespace_id": "4180", "simple": { "limit": 20, "period": 60 } }
   ]
 }

@@ -20,8 +20,9 @@ import {
   offlineIds,
   offlineUsage,
   putPlaylist,
-  putPlaylists,
+  deletePlaylist,
 } from '@/db'
+import { refreshPlaylists, removeFromPlaylist } from '@/lib/playlists'
 import { artUrl } from '@/lib/artwork'
 import { formatBytes, formatCount, formatDuration } from '@/lib/format'
 import { useAsync } from '@/lib/hooks'
@@ -30,12 +31,14 @@ import { usePlayer } from '@/store/player'
 import { useSync } from '@/store/sync'
 import { useToast } from '@/store/ui'
 import { useOffline } from '@/store/offline'
-import { useSettings } from '@/store/settings'
+import { askForStrays, strayDownloads, type StrayDownload } from '@/sync/strays'
+import { settings, useSettings } from '@/store/settings'
 import { Grid, AlbumCard, PlaylistCard } from '@/components/Cards'
 import { TrackList } from '@/components/TrackList'
 import { Art, Empty, Modal, SkeletonGrid, Spinner } from '@/components/ui'
 import { OfflineButton, RemoveOfflineButton } from '@/components/Offline'
 import { RadioGrid, radioSongs } from '@/components/Radio'
+import { StrayDownloads } from '@/components/StrayDownloads'
 import { PlaylistSuggestions } from '@/components/PlaylistSuggestions'
 import { isLocalProfile, useAuth } from '@/store/auth'
 import { t } from '@/i18n'
@@ -55,8 +58,7 @@ export function Playlists() {
 
   const refreshFromServer = useCallback(async () => {
     try {
-      const fresh = await getClient().getPlaylists()
-      await putPlaylists(fresh)
+      await refreshPlaylists(getClient())
       reload()
     } catch (err) {
       useToast.getState().show(describeError(err), 'error')
@@ -141,8 +143,15 @@ export function PlaylistPage() {
   const { data, loading, reload } = useAsync(
     async () => {
       const local = (await allPlaylists()).find((item) => item.id === id)
-      if (local?.entry?.length) return local
-      return (await getClient().getPlaylist(id)) ?? local ?? null
+      const stored = local?.entry?.length ? local : null
+      // Without “Include playlist contents” the stored songs may be old; they are for being offline.
+      if (stored && settings().syncPlaylistContents) return stored
+      try {
+        return (await getClient().getPlaylist(id)) ?? local ?? null
+      } catch (err) {
+        if (stored) return stored
+        throw err
+      }
     },
     [id],
     null as Playlist | null,
@@ -180,9 +189,10 @@ export function PlaylistPage() {
 
   const remove = async (_song: Song, index: number) => {
     try {
-      await getClient().updatePlaylist({ playlistId: id, songIndexToRemove: [index] })
-      const fresh = await getClient().getPlaylists()
-      await putPlaylists(fresh)
+      const client = getClient()
+      await removeFromPlaylist(client, id, songs, index)
+      const fresh = await client.getPlaylist(id)
+      if (fresh) await putPlaylist({ ...fresh, entry: fresh.entry ?? [] })
       reload()
       useToast.getState().show(t("Removed from the playlist."), 'success')
     } catch (err) {
@@ -193,8 +203,7 @@ export function PlaylistPage() {
   const destroy = async () => {
     try {
       await getClient().deletePlaylist(id)
-      const fresh = await getClient().getPlaylists()
-      await putPlaylists(fresh)
+      await deletePlaylist(id)
       navigate('/playlists')
     } catch (err) {
       useToast.getState().show(describeError(err), 'error')
@@ -256,7 +265,7 @@ export function PlaylistPage() {
           songs={songs}
           source={data.name}
           numbering="index"
-          onRemove={(song, index) => void remove(song, index)}
+          onRemove={canEdit ? (song, index) => void remove(song, index) : undefined}
           emptyMessage={
             canEdit
               ? t("This playlist is empty. Add songs from the suggestions below, or from any track menu.")
@@ -362,6 +371,9 @@ export function Downloads() {
   const [loading, setLoading] = useState(true)
   const offlineIdSet = useOffline((state) => state.ids)
   const removeFromOffline = useOffline((state) => state.remove)
+  const syncing = useSync((state) => state.running)
+  const [strays, setStrays] = useState<StrayDownload[]>([])
+  const [elsewhere, setElsewhere] = useState(0)
   const destination = useSettings((state) => state.offlineDestination)
   const folderName = useSettings((state) => state.offlineFolderName)
 
@@ -378,6 +390,25 @@ export function Downloads() {
     void load()
   }, [load, offlineIdSet])
 
+  // Downloads whose song left the server: counted above, but in no list. Not
+  // while a sync is putting songs in and out.
+  useEffect(() => {
+    if (syncing) return
+    const controller = new AbortController()
+    void (async () => {
+      const found = await strayDownloads()
+      if (controller.signal.aborted) return
+      setStrays(found.gone)
+      setElsewhere(found.elsewhere)
+      if (!found.gone.length) return
+      const there = await askForStrays(found.gone.map((entry) => entry.song.id), controller.signal)
+      if (controller.signal.aborted || !there.size) return
+      setStrays(found.gone.filter((entry) => !there.has(entry.song.id)))
+      void load()
+    })().catch((err) => console.warn('[kultr] could not look for downloads that are gone', err))
+    return () => controller.abort()
+  }, [load, offlineIdSet, syncing])
+
   const quota = useAsync(
     async () => {
       if (!navigator.storage?.estimate) return null
@@ -393,7 +424,8 @@ export function Downloads() {
         <div className="page-head__title">
           <h1>{t("Offline")}</h1>
           <span className="page-head__sub">
-            {t("%@ · %@ stored in this browser", formatCount(usage.count, 'track'), formatBytes(usage.bytes))}</span>
+            {t("%@ · %@ stored in this browser", formatCount(usage.count, 'track'), formatBytes(usage.bytes))}
+            {strays.length ? <> · {t("%@ no longer on your server", strays.length)}</> : null}</span>
         </div>
         <div className="page-actions">
           <button
@@ -418,9 +450,11 @@ export function Downloads() {
           {t("This browser has offered roughly %@ of storage, of which about %@ is in use (Kultr's library mirror included).", formatBytes(quota.data.quota), formatBytes(quota.data.usage ?? 0))}</p>
       ) : null}
 
+      <StrayDownloads strays={strays} elsewhere={elsewhere} />
+
       {loading ? (
         <div className="skeleton" style={{ height: 240 }} />
-      ) : songs.length === 0 ? (
+      ) : songs.length === 0 && (strays.length || elsewhere) ? null : songs.length === 0 ? (
         <Empty icon={<HardDrive size={24} />} title={t("Nothing saved offline")}>
           {t("Use “Save for offline” from any track menu. Files are stored inside this browser, so they play with no server connection at all — useful on a laptop, on a plane, or when your NAS is asleep.")}</Empty>
       ) : (

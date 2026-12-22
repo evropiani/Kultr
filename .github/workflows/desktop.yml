@@ -1,8 +1,9 @@
 name: Desktop
 
 # Builds Kultr for Windows (installer and portable) and Linux (AppImage and
-# .deb) from the same web app, and on main publishes them to the release for
-# the current version (v<version> from package.json), creating it if needed.
+# .deb) from the same web app, and on main publishes them as the release for
+# the current version (v<version> from package.json). A version that is out
+# stays as it is: later pushes to main with the same version only build.
 
 on:
   push:
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: desktop-${{ github.ref }}
@@ -41,9 +42,9 @@ jobs:
       # Not signed: Windows SmartScreen asks once ("More info → Run anyway").
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -62,7 +63,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run ${{ matrix.script }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kultr-${{ matrix.name }}
           path: ${{ matrix.files }}
@@ -73,10 +74,13 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Only this job may touch the releases; what builds the app may not.
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: out
           merge-multiple: true
@@ -88,6 +92,19 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           TAG="v${VERSION}"
           ls -lh out
+          # What people downloaded under a version must stay what it is. Only
+          # files a broken-off run didn't get to are added.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release view "$TAG" --json assets --jq '.assets[].name' > there.txt
+            MISSING=()
+            for FILE in out/*; do grep -qxF "$(basename "$FILE")" there.txt || MISSING+=("$FILE"); done
+            if [ "${#MISSING[@]}" -eq 0 ]; then
+              echo "::notice::$TAG is out already. Raise the version in package.json to release again."
+            else
+              gh release upload "$TAG" "${MISSING[@]}"
+            fi
+            exit 0
+          fi
           NOTES=$(mktemp)
           {
             echo "Kultr ${VERSION} — the web version is at https://web.kultr.cc/, and these are the desktop apps."
@@ -105,9 +122,4 @@ jobs:
             awk -v v="## ${VERSION} " 'index($0, v) == 1 { on = 1; next } on && /^## [0-9]/ { exit } on' CHANGELOG.md
             printf '\n_Build %s, commit %s._\n' "${{ github.run_number }}" "${GITHUB_SHA::7}"
           } > "$NOTES"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/* --clobber
-            gh release edit "$TAG" --notes-file "$NOTES"
-          else
-            gh release create "$TAG" out/* --title "Kultr ${VERSION}" --notes-file "$NOTES" --target "$GITHUB_SHA"
-          fi
+          gh release create "$TAG" out/* --title "Kultr ${VERSION}" --notes-file "$NOTES" --target "$GITHUB_SHA"

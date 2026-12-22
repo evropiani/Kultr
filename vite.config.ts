@@ -1,7 +1,42 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { createHash } from 'node:crypto'
 import { fileURLToPath, URL } from 'node:url'
+
+/**
+ * A rule in the built page for what may run and load in it. Scripts: only
+ * Kultr's own files and the ones written in index.html itself (by their
+ * hashes), so text from a server or a file can never become a script. Pictures,
+ * music and answers may come from anywhere, because your server can be
+ * anywhere; styles may be inline, which the interface and custom CSS need.
+ */
+const contentPolicy = (): Plugin => ({
+  name: 'kultr-content-policy',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html) {
+      const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+        ([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`,
+      )
+      const policy = [
+        "default-src 'self'",
+        `script-src 'self' ${inline.join(' ')}`,
+        "worker-src 'self' blob:",
+        "style-src 'self' 'unsafe-inline' https: http:",
+        'img-src * data: blob:',
+        'font-src * data: blob:',
+        'media-src * data: blob:',
+        'connect-src * ws: wss: data: blob:',
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join('; ')
+      return html.replace(/(<meta charset="[^"]*"\s*\/?>)/i, `$1\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
+    },
+  },
+})
 
 /**
  * Kultr build configuration.
@@ -48,15 +83,17 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 1200,
       rollupOptions: {
         output: {
-          manualChunks: {
-            react: ['react', 'react-dom', 'react-router-dom'],
-            icons: ['lucide-react'],
+          manualChunks: (id: string) => {
+            if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return 'react';
+            if (id.includes('node_modules/lucide-react/')) return 'icons';
+            return undefined;
           },
         },
       },
     },
     plugins: [
       react(),
+      contentPolicy(),
       VitePWA({
         registerType: 'prompt',
         includeAssets: ['favicon.png', 'logo.png', 'apple-touch-icon.png'],
@@ -89,7 +126,24 @@ export default defineConfig(({ mode }) => {
               urlPattern: ({ url }) => url.pathname.includes('/rest/getCoverArt'),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'kultr-cover-art',
+                // Up to 1.18 this was "kultr-cover-art", kept under addresses
+                // with the sign-in in them; src/main.tsx deletes that one.
+                cacheName: 'kultr-covers',
+                plugins: [
+                  {
+                    // The sign-in in a cover's address is new every session:
+                    // kept under it, no cover would ever be found again, and
+                    // the sign-in would lie in the browser's storage.
+                    cacheKeyWillBeUsed: async ({ request }) => {
+                      const url = new URL(request.url)
+                      for (const name of ['u', 't', 's', 'p', 'v', 'c', 'f']) url.searchParams.delete(name)
+                      return url.href
+                    },
+                    // An error the server sends in a cover's place is not one.
+                    cacheWillUpdate: async ({ response }) =>
+                      response.type === 'opaque' || (response.headers.get('content-type') ?? '').startsWith('image/') ? response : null,
+                  },
+                ],
                 expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 60 },
                 cacheableResponse: { statuses: [0, 200] },
               },

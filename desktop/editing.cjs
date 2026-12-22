@@ -9,7 +9,7 @@
 //
 // The page edits the bytes; this file connects, finds, uploads and swaps.
 
-const { app, ipcMain, net, safeStorage } = require('electron')
+const { app, net, safeStorage } = require('electron')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const fsp = require('node:fs/promises')
@@ -17,11 +17,35 @@ const http = require('node:http')
 const https = require('node:https')
 const os = require('node:os')
 const path = require('node:path')
+const { handleOwn } = require('./guard.cjs')
+const { swapInto } = require('./swap.cjs')
 
 const KEEP_DAYS = 7
 const say = (english, german) => (app.getLocale().toLowerCase().startsWith('de') ? german : english)
 
 class EditError extends Error {}
+
+/**
+ * The swap on the server was cut off and nobody can say how it ended: the
+ * original may be missing there. The copy kept here must stay.
+ */
+class UnsureError extends EditError {}
+const unsure = () =>
+  new UnsureError(
+    say(
+      "The connection dropped while the file was being replaced, and the server can't be reached to see how it ended. The original is kept: once the server answers again, check the song, and put the original back under Settings → Song editing if it's missing.",
+      'Die Verbindung ist beim Ersetzen der Datei abgebrochen, und der Server ist nicht erreichbar, um nachzusehen, wie es ausging. Das Original ist gesichert: Sobald der Server wieder antwortet, prüfe den Song und stelle das Original unter Einstellungen → Songs bearbeiten wieder her, falls er fehlt.',
+    ),
+  )
+/** It failed, and the original is in its place on the server: looked up, not guessed. */
+class UnchangedError extends EditError {}
+const nothingChanged = (why) =>
+  new UnchangedError(
+    say(
+      `The file on the server couldn't be replaced: ${why}. Nothing was changed.`,
+      `Die Datei auf dem Server konnte nicht ersetzt werden: ${why}. Nichts wurde geändert.`,
+    ),
+  )
 
 /** The message that reaches the page: ours as they are, anything else shortened. */
 function describe(err) {
@@ -31,7 +55,7 @@ function describe(err) {
 
 /** Runs `work`, turning a failure into a message the page shows as it is. */
 function handle(channel, work) {
-  ipcMain.handle(channel, async (event, ...args) => {
+  handleOwn(channel, async (event, ...args) => {
     try {
       return { ok: true, value: await work(event, ...args) }
     } catch (err) {
@@ -170,8 +194,13 @@ const loadSsh2 = () => (ssh2 ??= require('ssh2'))
 
 const fingerprint = (key) => 'SHA256:' + crypto.createHash('sha256').update(key).digest('base64').replace(/=+$/, '')
 
-function sftpCall(sftp, method, ...args) {
-  return new Promise((resolve, reject) => sftp[method](...args, (err, value) => (err ? reject(err) : resolve(value))))
+/**
+ * One SFTP call. ssh2 never answers a call made on a connection that is gone,
+ * so every call also ends when the connection does.
+ */
+function sftpCall({ sftp, lost }, method, ...args) {
+  const call = new Promise((resolve, reject) => sftp[method](...args, (err, value) => (err ? reject(err) : resolve(value))))
+  return Promise.race([call, lost])
 }
 
 /** Why an SFTP call failed, in words. */
@@ -182,14 +211,24 @@ function sftpProblem(err) {
   return describe(err)
 }
 
-async function openSftp(profileId, entry, password) {
+/** One SFTP connection, signed in. */
+async function connectSftp(profileId, entry, password) {
   const { Client } = loadSsh2()
   const client = new Client()
   let seen = null
   const changed = { value: false }
   await new Promise((resolve, reject) => {
+    const failed = (why) =>
+      new EditError(
+        say(
+          `Couldn't sign in to ${entry.host} over SFTP: ${why}. Check the address, port, user name and password.`,
+          `Anmeldung bei ${entry.host} über SFTP fehlgeschlagen: ${why}. Prüfe Adresse, Port, Benutzername und Passwort.`,
+        ),
+      )
     client
       .on('ready', resolve)
+      // A server that hangs up before the greeting is no error to ssh2.
+      .on('close', () => reject(failed(say('the server hung up', 'der Server hat aufgelegt'))))
       .on('error', (err) => {
         if (changed.value) {
           reject(
@@ -202,14 +241,7 @@ async function openSftp(profileId, entry, password) {
           )
         } else {
           const why = err?.level === 'client-authentication' ? say('the user name or password was not accepted', 'Benutzername oder Passwort wurden nicht angenommen') : describe(err)
-          reject(
-            new EditError(
-              say(
-                `Couldn't sign in to ${entry.host} over SFTP: ${why}. Check the address, port, user name and password.`,
-                `Anmeldung bei ${entry.host} über SFTP fehlgeschlagen: ${why}. Prüfe Adresse, Port, Benutzername und Passwort.`,
-              ),
-            ),
-          )
+          reject(failed(why))
         }
       })
       .connect({
@@ -231,18 +263,47 @@ async function openSftp(profileId, entry, password) {
       })
   })
   const sftp = await new Promise((resolve, reject) => client.sftp((err, value) => (err ? (client.end(), reject(err)) : resolve(value))))
-  if (!entry.hostKey && seen) {
+  const lost = new Promise((_resolve, reject) => {
+    const drop = () => reject(new Error(say('the connection was lost', 'die Verbindung ist abgebrochen')))
+    client.on('close', drop).on('end', drop)
+    sftp.on('close', drop)
+    // Without a listener an error on the line would take the whole app down.
+    client.on('error', (err) => {
+      console.warn('[kultr] SFTP connection lost', describe(err))
+      drop()
+    })
+  })
+  lost.catch(() => {})
+  if (seen && !entry.hostKey) {
+    entry.hostKey = seen
     const all = readConnections()
     if (all[profileId]) {
       all[profileId].hostKey = seen
       writeConnections(all)
     }
   }
+  return { client, sftp, lost }
+}
+
+async function openSftp(profileId, entry, password) {
+  let line = await connectSftp(profileId, entry, password)
+  const end = () => {
+    try {
+      line.sftp.end()
+    } catch {
+      /* already closed */
+    }
+    line.client.end()
+  }
+  const reconnect = async () => {
+    end()
+    line = await connectSftp(profileId, entry, password)
+  }
 
   return {
     async size(p) {
       try {
-        const stats = await sftpCall(sftp, 'stat', p)
+        const stats = await sftpCall(line, 'stat', p)
         return stats.isFile() ? stats.size : null
       } catch {
         return null
@@ -254,51 +315,37 @@ async function openSftp(profileId, entry, password) {
       const local = path.join(os.tmpdir(), `kultr-upload-${crypto.randomUUID()}`)
       await fsp.writeFile(local, bytes)
       try {
-        await sftpCall(sftp, 'unlink', upload).catch(() => {})
-        await new Promise((resolve, reject) =>
-          sftp.fastPut(local, upload, { concurrency: 32, chunkSize: 32768, step: (done, _chunk, total) => progress(done / Math.max(1, total)) }, (err) =>
-            err ? reject(err) : resolve(),
-          ),
-        )
+        await sftpCall(line, 'unlink', upload).catch(() => {})
+        await sftpCall(line, 'fastPut', local, upload, { concurrency: 32, chunkSize: 32768, step: (done, _chunk, total) => progress(done / Math.max(1, total)) })
         const uploaded = await this.size(upload)
         if (uploaded !== bytes.length) throw new EditError(say("The upload didn't arrive whole. Nothing was changed.", 'Der Upload kam nicht vollständig an. Nichts wurde geändert.'))
       } catch (err) {
-        await sftpCall(sftp, 'unlink', upload).catch(() => {})
+        await sftpCall(line, 'unlink', upload).catch(() => {})
         if (err instanceof EditError) throw err
         throw new EditError(say(`Uploading failed: ${sftpProblem(err)}. Nothing was changed.`, `Hochladen fehlgeschlagen: ${sftpProblem(err)}. Nichts wurde geändert.`))
       } finally {
         await fsp.rm(local, { force: true })
       }
-      // Swap: the original steps aside, the new file takes its name, then the original goes.
-      await sftpCall(sftp, 'unlink', old).catch(() => {})
-      try {
-        await sftpCall(sftp, 'rename', p, old)
-      } catch (err) {
-        await sftpCall(sftp, 'unlink', upload).catch(() => {})
-        throw new EditError(
-          say(
-            `The file on the server couldn't be replaced: ${sftpProblem(err)}. Is it writable for this user? Nothing was changed.`,
-            `Die Datei auf dem Server konnte nicht ersetzt werden: ${sftpProblem(err)}. Darf dieser Benutzer sie ändern? Nichts wurde geändert.`,
-          ),
-        )
-      }
-      try {
-        await sftpCall(sftp, 'rename', upload, p)
-      } catch (err) {
-        await sftpCall(sftp, 'rename', old, p).catch(() => {})
-        await sftpCall(sftp, 'unlink', upload).catch(() => {})
-        throw new EditError(say(`The file on the server couldn't be replaced: ${sftpProblem(err)}. Nothing was changed.`, `Die Datei auf dem Server konnte nicht ersetzt werden: ${sftpProblem(err)}. Nichts wurde geändert.`))
-      }
-      await sftpCall(sftp, 'unlink', old).catch(() => {})
+      const { state, why } = await swapInto(
+        {
+          size: async (q) => {
+            try {
+              return (await sftpCall(line, 'stat', q)).size
+            } catch (err) {
+              if (err?.code === 2) return null
+              throw err
+            }
+          },
+          rename: (from, to) => sftpCall(line, 'rename', from, to),
+          remove: (q) => sftpCall(line, 'unlink', q),
+          reconnect,
+        },
+        { target: p, upload, old, bytes: bytes.length },
+      )
+      if (state === 'unchanged') throw nothingChanged(sftpProblem(why))
+      if (state === 'unsure') throw unsure()
     },
-    close() {
-      try {
-        sftp.end()
-      } catch {
-        /* already closed */
-      }
-      client.end()
-    },
+    close: end,
   }
 }
 
@@ -373,16 +420,36 @@ function openWebdav(entry, password) {
       if (put.status < 200 || put.status >= 300) {
         throw new EditError(say(`Uploading failed (the server answered ${put.status}). Nothing was changed.`, `Hochladen fehlgeschlagen (der Server antwortete ${put.status}). Nichts wurde geändert.`))
       }
-      const moved = await request('MOVE', urlOf(upload), { Destination: urlOf(p).href, Overwrite: 'T' })
-      if (moved.status < 200 || moved.status >= 300) {
-        await request('DELETE', urlOf(upload)).catch(() => {})
-        throw new EditError(
-          say(
-            `The file on the server couldn't be replaced (the server answered ${moved.status}). Nothing was changed.`,
-            `Die Datei auf dem Server konnte nicht ersetzt werden (der Server antwortete ${moved.status}). Nichts wurde geändert.`,
-          ),
-        )
+      // WebDAV replaces in one step, but its answer can get lost, and some
+      // servers take the old file away first. So look before saying anything.
+      const move = async () => {
+        const moved = await request('MOVE', urlOf(upload), { Destination: urlOf(p).href, Overwrite: 'T' })
+        return moved.status >= 200 && moved.status < 300 ? null : say(`the server answered ${moved.status}`, `der Server antwortete ${moved.status}`)
       }
+      let why
+      try {
+        why = await move()
+        if (why === null) return
+      } catch (err) {
+        why = describe(err).replace(/[.!]+$/, '')
+      }
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, attempt * 1500))
+        try {
+          const there = await this.size(p)
+          const waiting = await this.size(upload)
+          if (there !== null && waiting === null) return
+          if (there !== null) {
+            await request('DELETE', urlOf(upload)).catch(() => {})
+            throw nothingChanged(why)
+          }
+          // The old file is gone and the new one still waits: finish the job.
+          if (waiting !== null && (await move()) === null) return
+        } catch (err) {
+          if (err instanceof UnchangedError) throw err
+        }
+      }
+      throw unsure()
     },
     close() {},
   }
@@ -420,9 +487,16 @@ handle('kultr:edit-replace', async (event, id, p, bytes, job) => {
   const report = (fraction) => {
     if (!event.sender.isDestroyed()) event.sender.send('kultr:edit-progress', job, fraction)
   }
-  await session(id).replace(String(p), bytes, report)
+  try {
+    await session(id).replace(String(p), bytes, report)
+  } catch (err) {
+    // Said in the answer rather than thrown: the page has to know whether the
+    // copy of the original may go, and an error crosses over as words only.
+    if (err instanceof UnsureError) return { unsure: err.message }
+    throw err
+  }
   report(1)
-  return true
+  return { unsure: null }
 })
 
 handle('kultr:edit-close', (_event, id) => {

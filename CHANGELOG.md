@@ -7,6 +7,52 @@ only fixed.
 
 ---
 
+## 1.19.0 — 2026-12-22
+
+### 2026-12-22 23:30 — Downloads your server no longer has, and a big round of fixes
+
+- **No longer on your server.** The Offline page now lists the downloads whose
+  song isn't on your server any more, because the file was removed there or
+  the song got a new entry after its file or tags changed. They counted
+  before, but showed up nowhere. Play them, or delete them one by one or all
+  at once. Kultr says when one is only an older copy of a song you still have.
+- **Play on device: linking is safer.** Both devices show six digits instead
+  of four, and nobody else in your Navidrome account can make them match any
+  more. A new device also asks "Did you just allow this device?". Devices that
+  are linked stay linked. **Linking a new one needs the newest Kultr on both:**
+  1.19 here, 2.5 on the iPhone, 2.6 on Android.
+- **Removing a device** needs your server now, and says so when it can't be
+  reached. Before, the removed device could come back on its own.
+- **Playlists:** removing a song from a list that was sorted took out another
+  one. It takes the right one now, also when the playlist changed on another
+  device meanwhile. A deleted playlist is really gone, and a playlist that
+  can't be read right now keeps its songs.
+- **Sync:** an album whose songs couldn't be read stayed empty until a full
+  sync. It is tried again the next time, and Kultr says what it couldn't read.
+- **Downloads:** an error from the server was saved as if it were the song.
+  Such a download fails now, and old ones are fetched again. Files that
+  couldn't be deleted from your folder stay on the list.
+- **Player:** picking two songs quickly could play one and show the other;
+  *stop after this track* works with crossfade; a queue longer than 500 songs
+  comes back at the right place after a restart; songs added while shuffled
+  stay when shuffle goes off; the play and pause keys no longer do the
+  opposite of what they say.
+- **Song editor:** when the connection drops while a file is being replaced,
+  Kultr connects again, looks, and puts things right. If it can't tell, the
+  original stays under Settings → Song editing instead of being deleted.
+- **Stay signed in** now counts for each server by itself.
+- **Local music:** a folder that can't be read for a moment no longer empties
+  your library.
+- **Plays from offline** are kept until the server takes them, and only go to
+  the server they were made on.
+- **Safer all round:** Kultr only runs its own scripts, asks before it uses a
+  stylesheet from an imported settings file, keeps your sign-in out of the
+  picture cache, and the desktop app answers only its own window. The server
+  that comes with Kultr stops loading a song when you skip it, and drops
+  headers that could sign someone in as another user. If a sign-in proxy in
+  front of Kultr sets one, name it in `KULTR_USER_HEADER`.
+- All the parts Kultr is built with are up to date, Electron 44.13 included.
+
 ## 1.18.2 — 2026-12-21
 
 ### 2026-12-21 22:45 — Play on device keeps its remote control

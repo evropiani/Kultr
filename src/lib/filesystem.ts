@@ -38,6 +38,7 @@ export interface FileHandle {
   createWritable(): Promise<{
     write(data: Blob | BufferSource | string): Promise<void>
     close(): Promise<void>
+    abort?(): Promise<void>
   }>
 }
 
@@ -132,9 +133,12 @@ export async function writeToFolder(
   const writable = await file.createWritable()
   try {
     await writable.write(blob)
-  } finally {
-    await writable.close()
+  } catch (err) {
+    // Closing would put the half-written file in place; leave it out instead.
+    await writable.abort?.().catch(() => {})
+    throw err
   }
+  await writable.close()
 }
 
 export async function readFromFolder(
@@ -149,11 +153,13 @@ export async function readFromFolder(
   }
 }
 
-export async function deleteFromFolder(handle: DirectoryHandle, name: string): Promise<void> {
+/** Deletes a file from the folder. True when it is gone, also when it was gone already. */
+export async function deleteFromFolder(handle: DirectoryHandle, name: string): Promise<boolean> {
   try {
     await handle.removeEntry(name)
-  } catch {
-    /* already gone */
+    return true
+  } catch (err) {
+    return (err as Error)?.name === 'NotFoundError'
   }
 }
 

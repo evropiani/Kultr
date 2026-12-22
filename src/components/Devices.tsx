@@ -3,6 +3,7 @@ import { Check, Globe, KeyRound, Laptop, Link2, MonitorSpeaker, Smartphone, Tras
 import {
   answer,
   askAgain,
+  confirmLink,
   enterCode,
   hideCode,
   lookAround,
@@ -16,7 +17,7 @@ import {
   useDevices,
   type Device,
 } from '@/connect/center'
-import { readCode, showCode as spaced } from '@/connect/crypto'
+import { readCode, showCode as spaced, showNumber } from '@/connect/crypto'
 import type { DeviceOs } from '@/connect/protocol'
 import { isLocalProfile, useAuth } from '@/store/auth'
 import { usePlayer } from '@/store/player'
@@ -70,7 +71,8 @@ export function DevicesSheet() {
   const enabled = useDevices((state) => state.enabled)
   // A click on "Allow this device?", which lies over this, isn't one beside it.
   const close = () => {
-    if (!useDevices.getState().requests.length) useDevices.setState({ sheetOpen: false })
+    const { requests, phase } = useDevices.getState()
+    if (!requests.length && phase !== 'confirming') useDevices.setState({ sheetOpen: false })
   }
   // Phones that iOS put to sleep still look connected until they are asked.
   useEffect(() => {
@@ -190,7 +192,7 @@ function DeviceRow({
 
 /** Where linking stands, and what can be done about it: used in the sheet and in Settings. */
 function Linking() {
-  const { phase, number, company, code } = useDevices()
+  const { phase, number, company, unanswered, code } = useDevices()
   const local = useAuth((state) => isLocalProfile(state.activeProfile()))
   const [typing, setTyping] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -240,11 +242,15 @@ function Linking() {
       return (
         <div className="devices__status">
           <p className="devices__text">
-            {company
+            {number
               ? t('One of your linked devices has to let this one in. Kultr asks there now; allow it if it shows this number:')
-              : t('One of your linked devices has to let this one in. Open Kultr there and allow it when it shows this number:')}
+              : unanswered
+                ? t('Your linked devices don’t answer. This works once Kultr is up to date on them too.')
+                : company
+                  ? t('Asking your linked devices…')
+                  : t('One of your linked devices has to let this one in. Open Kultr there.')}
           </p>
-          <p className="devices__number">{number}</p>
+          {number ? <p className="devices__number">{showNumber(number)}</p> : null}
           {confirming ? (
             <>
               <p className="devices__text">{t('Start a new group with only this device? Your other devices will have to be allowed here again.')}</p>
@@ -272,6 +278,8 @@ function Linking() {
           )}
         </div>
       )
+    case 'confirming':
+      return <p className="row__hint devices__status">{t('One of your devices let this one in.')}</p>
     case 'denied':
       return (
         <div className="devices__status">
@@ -360,14 +368,14 @@ export function AllowDevice() {
   return (
     <Modal
       open={Boolean(request)}
-      onClose={() => request && void answer(request.id, false)}
+      onClose={() => request && void answer(request.c, false)}
       title={t('Allow this device?')}
       footer={
         <>
-          <button className="pill" onClick={() => request && void answer(request.id, false)}>
+          <button className="pill" onClick={() => request && void answer(request.c, false)}>
             {t('Don’t allow')}
           </button>
-          <button className="pill pill-accent" onClick={() => request && void answer(request.id, true)}>
+          <button className="pill pill-accent" onClick={() => request && void answer(request.c, true)}>
             <Check size={14} />
             {t('Allow')}
           </button>
@@ -379,9 +387,38 @@ export function AllowDevice() {
           <p className="devices__text">
             {t('“%@” wants to be linked for “Play on device”. Your devices can then see what the others play and control them. Allow it only if it is yours and shows this number:', request.name)}
           </p>
-          <p className="devices__number">{request.number}</p>
+          <p className="devices__number">{showNumber(request.number)}</p>
         </>
       ) : null}
+    </Modal>
+  )
+}
+
+/** "Did you just allow this device?", on the one that was let in. */
+export function ConfirmLink() {
+  const open = useDevices((state) => state.phase === 'confirming')
+  const number = useDevices((state) => state.number)
+  return (
+    <Modal
+      open={open}
+      onClose={() => void confirmLink(false)}
+      title={t('Did you just allow this device?')}
+      footer={
+        <>
+          <button className="pill" onClick={() => void confirmLink(false)}>
+            {t('No')}
+          </button>
+          <button className="pill pill-accent" onClick={() => void confirmLink(true)}>
+            <Check size={14} />
+            {t('Yes, link it')}
+          </button>
+        </>
+      }
+    >
+      <p className="devices__text">
+        {t('A device let this one in for “Play on device”. Say yes only if you pressed “Allow” there yourself, and it showed this number:')}
+      </p>
+      {number ? <p className="devices__number">{showNumber(number)}</p> : null}
     </Modal>
   )
 }

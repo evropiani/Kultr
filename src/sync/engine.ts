@@ -1,20 +1,25 @@
-import { getClient } from '@/api/subsonic'
+import { getClient, NetworkError } from '@/api/subsonic'
 import { isLocalClient } from '@/local/client'
+import type { SubsonicClient } from '@/api/subsonic'
 import type { Album, Song } from '@/api/types'
 import {
   allAlbums,
   counts,
-  db,
   deleteMissing,
   getSyncState,
   putAlbums,
+  putAlbumSongs,
   putArtists,
   putGenres,
   putPlaylists,
-  putSongs,
   setSyncState,
+  songCounts,
+  songIdsOfAlbums,
   type SyncState,
 } from '@/db'
+import { readPlaylists } from '@/lib/playlists'
+import { rememberDownloads } from './offline'
+import { needsReading } from './stale'
 import { t } from '@/i18n'
 
 export type SyncPhase =
@@ -88,11 +93,18 @@ async function pooled<T>(
   signal?: AbortSignal,
 ): Promise<void> {
   let cursor = 0
+  let failed = false
   const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length || 1)) }, async () => {
-    while (cursor < items.length) {
+    while (cursor < items.length && !failed) {
       checkAborted(signal)
       const index = cursor++
-      await task(items[index], index)
+      try {
+        await task(items[index], index)
+      } catch (err) {
+        // One worker gives up, so they all do.
+        failed = true
+        throw err
+      }
     }
   })
   await Promise.all(workers)
@@ -100,10 +112,10 @@ async function pooled<T>(
 
 /** Enumerate every album on the server, page by page. */
 async function fetchAllAlbums(
+  client: SubsonicClient,
   report: (current: number) => void,
   signal?: AbortSignal,
 ): Promise<Album[]> {
-  const client = getClient()
   const out: Album[] = []
   for (let offset = 0; ; offset += ALBUM_PAGE) {
     checkAborted(signal)
@@ -156,6 +168,10 @@ export async function syncLibrary(options: SyncOptions): Promise<SyncSummary> {
     })
   }
 
+  // Nothing is written once the sync was called off: another library may be on
+  // its way into the same store by then.
+  const guard = () => checkAborted(signal)
+
   try {
     emit('connecting', local ? t('Opening your music folders…') : t('Contacting your server…'), 0, 1, 0)
     const info = await client.ping()
@@ -175,50 +191,55 @@ export async function syncLibrary(options: SyncOptions): Promise<SyncSummary> {
     }
 
     // ---------------------------------------------------------- artists --
+    guard()
+    await rememberDownloads(options.owner)
+
     emit('artists', t('Reading artists…'), 0, 1, weights.artists)
     const artists = await client.getArtists()
+    guard()
     await putArtists(artists)
     emit('artists', t('%@ artists', artists.length), 1, 1, weights.artists)
     base += weights.artists
 
     // ----------------------------------------------------------- albums --
     emit('albums', t('Reading albums…'), 0, 1, weights.albums)
-    const albums = await fetchAllAlbums((current) => {
+    const albums = await fetchAllAlbums(client, (current) => {
       emit('albums', t('Reading albums… %@', current), current, current + ALBUM_PAGE, weights.albums)
     }, signal)
     const localAlbums = await allAlbums()
     const localById = new Map(localAlbums.map((album) => [album.id, album]))
-    await putAlbums(albums)
+    const stored = await songCounts(albums.map((album) => album.id))
+    const stale = albums.filter(
+      (album) => mode === 'full' || needsReading(album, localById.get(album.id), stored.get(album.id) ?? 0),
+    )
+    const unread = new Set(stale.map((album) => album.id))
+    // An album is marked as unread until its songs are in, so that one whose
+    // songs don't arrive this time is read again by the next sync.
+    guard()
+    await putAlbums(
+      albums.map((album) => ({ ...album, kultrSongs: unread.has(album.id) ? -1 : stored.get(album.id) ?? 0 })),
+    )
     base += weights.albums
 
     // ------------------------------------------------------------ songs --
-    const stale = albums.filter((album) => {
-      if (mode === 'full') return true
-      const previous = localById.get(album.id)
-      if (!previous) return true
-      if ((previous.songCount ?? -1) !== (album.songCount ?? -1)) return true
-      if ((previous.changed ?? '') !== (album.changed ?? '')) return true
-      if ((previous.duration ?? -1) !== (album.duration ?? -1)) return true
-      // Played since the last look — here or on another device. Re-reading
-      // the tracks is what brings their play counts and last-played times
-      // across, which is what "Jump back in" and "Played the most" use.
-      if ((previous.playCount ?? 0) !== (album.playCount ?? 0)) return true
-      if ((previous.played ?? '') !== (album.played ?? '')) return true
-      return false
-    })
-
     const albumsAdded = albums.filter((album) => !localById.has(album.id)).length
     const albumsUpdated = stale.length - albumsAdded
 
     let processed = 0
     let songsSeen = 0
     const keepSongIds = new Set<string>()
-    const buffer: Song[] = []
+    const failedAlbums: string[] = []
+    let buffer: { id: string; songs: Song[] }[] = []
+    let buffered = 0
+    let unreachable = 0
 
     const flush = async () => {
       if (!buffer.length) return
-      const batch = buffer.splice(0, buffer.length)
-      await putSongs(batch)
+      const batch = buffer
+      buffer = []
+      buffered = 0
+      guard()
+      await putAlbumSongs(batch)
     }
 
     emit('songs', stale.length ? t('Reading tracks…') : t('Tracks already up to date'), 0, stale.length || 1, weights.songs)
@@ -229,26 +250,29 @@ export async function syncLibrary(options: SyncOptions): Promise<SyncSummary> {
       async (album) => {
         try {
           const detail = await client.getAlbum(album.id)
-          const songs = detail?.song ?? []
-          for (const song of songs) {
-            keepSongIds.add(song.id)
-            buffer.push(song)
-          }
+          if (!detail) throw new Error(t('The server sent no answer for it.'))
+          const songs = detail.song ?? []
+          for (const song of songs) keepSongIds.add(song.id)
+          buffer.push({ id: album.id, songs })
+          buffered += songs.length
           songsSeen += songs.length
+          unreachable = 0
         } catch (err) {
+          // Gone for good, not a hiccup: no point in waiting for every album.
+          if (err instanceof NetworkError && ++unreachable >= 12) throw err
+          failedAlbums.push(album.id)
           errors.push(`${album.name}: ${err instanceof Error ? err.message : String(err)}`)
-        } finally {
-          processed++
-          if (buffer.length >= 400) await flush()
-          if (processed % 5 === 0 || processed === stale.length) {
-            emit(
-              'songs',
-              t('Reading tracks… %@ from %@/%@ albums', songsSeen, processed, stale.length),
-              processed,
-              stale.length || 1,
-              weights.songs,
-            )
-          }
+        }
+        processed++
+        if (buffered >= 400 || buffer.length >= 200) await flush()
+        if (processed % 5 === 0 || processed === stale.length) {
+          emit(
+            'songs',
+            t('Reading tracks… %@ from %@/%@ albums', songsSeen, processed, stale.length),
+            processed,
+            stale.length || 1,
+            weights.songs,
+          )
         }
       },
       signal,
@@ -258,37 +282,25 @@ export async function syncLibrary(options: SyncOptions): Promise<SyncSummary> {
 
     // -------------------------------------------------------- playlists --
     emit('playlists', t('Reading playlists…'), 0, 1, weights.playlists)
-    let playlists = await client.getPlaylists()
-    if (options.includePlaylistContents !== false && playlists.length) {
-      const detailed = [...playlists]
-      await pooled(
-        playlists,
-        Math.min(4, concurrency),
-        async (playlist, index) => {
-          try {
-            const full = await client.getPlaylist(playlist.id)
-            if (full) detailed[index] = full
-          } catch (err) {
-            errors.push(`Playlist ${playlist.name}: ${err instanceof Error ? err.message : String(err)}`)
-          }
-          emit(
-            'playlists',
-            t('Reading playlists… %@/%@', index + 1, playlists.length),
-            index + 1,
-            playlists.length,
-            weights.playlists,
-          )
-        },
-        signal,
-      )
-      playlists = detailed
-    }
+    const playlists = await readPlaylists(client, {
+      all: true,
+      headersOnly: options.includePlaylistContents === false,
+      check: guard,
+      onError: (playlist, err) => {
+        errors.push(t('Playlist %@: %@', playlist.name, err instanceof Error ? err.message : String(err)))
+      },
+      onProgress: (done, total) => {
+        emit('playlists', t('Reading playlists… %@/%@', done, total), done, total, weights.playlists)
+      },
+    })
+    guard()
     await putPlaylists(playlists)
     base += weights.playlists
 
     // ----------------------------------------------------------- genres --
     emit('genres', t('Reading genres…'), 0, 1, weights.genres)
     const genres = await client.getGenres()
+    guard()
     await putGenres(genres)
     base += weights.genres
 
@@ -296,21 +308,21 @@ export async function syncLibrary(options: SyncOptions): Promise<SyncSummary> {
     emit('cleanup', t('Tidying up…'), 1, 1, 0)
     const albumIds = new Set(albums.map((album) => album.id))
     const artistIds = new Set(artists.map((artist) => artist.id))
+    guard()
     const albumsRemoved = await deleteMissing('albums', albumIds)
     await deleteMissing('artists', artistIds)
 
     // Songs whose album disappeared are gone too. On a full sync we also know
-    // every surviving song id, so we can prune precisely.
+    // every surviving song id, so we can prune precisely. The songs of an
+    // album that could not be read this time stay as they are.
     let songsRemoved = 0
     if (mode === 'full') {
+      for (const id of await songIdsOfAlbums(failedAlbums)) keepSongIds.add(id)
+      guard()
       songsRemoved = await deleteMissing('songs', keepSongIds)
     } else if (albumsRemoved > 0) {
-      const database = await db()
-      const survivors = new Set<string>()
-      for (const id of albumIds) {
-        const ids = await database.getAllKeysFromIndex('songs', 'albumId', id)
-        for (const songId of ids) survivors.add(songId as string)
-      }
+      const survivors = new Set(await songIdsOfAlbums([...albumIds]))
+      guard()
       songsRemoved = await deleteMissing('songs', survivors)
     }
 
@@ -329,10 +341,20 @@ export async function syncLibrary(options: SyncOptions): Promise<SyncSummary> {
       serverType: info.type,
       newestAlbumCreated: newest,
       owner: options.owner ?? previous.owner,
+      incomplete: failedAlbums.length > 0 || undefined,
     }
+    guard()
     await setSyncState(state)
 
-    onProgress({ phase: 'done', message: t("Library up to date"), current: 1, total: 1, percent: 1 })
+    onProgress({
+      phase: 'done',
+      message: errors.length
+        ? t('Not everything could be read. The next sync tries the rest again.')
+        : t("Library up to date"),
+      current: 1,
+      total: 1,
+      percent: 1,
+    })
 
     return {
       mode,
@@ -347,7 +369,7 @@ export async function syncLibrary(options: SyncOptions): Promise<SyncSummary> {
       albumsUpdated: Math.max(0, albumsUpdated),
       albumsRemoved,
       songsRemoved,
-      upToDate: mode === 'check' && albumsAdded === 0 && albumsUpdated <= 0 && albumsRemoved === 0,
+      upToDate: mode === 'check' && albumsAdded === 0 && albumsUpdated <= 0 && albumsRemoved === 0 && !errors.length,
       errors,
     }
   } catch (err) {
@@ -370,6 +392,7 @@ export async function quickCheck(): Promise<{ changed: boolean; reason: string }
   // Files on this computer are only found by looking, which is what a sync does.
   if (isLocalClient(client)) return { changed: false, reason: t('Music on this computer is read when you sync.') }
   const state = await getSyncState()
+  if (state.incomplete) return { changed: true, reason: t('Some albums could not be read the last time.') }
   const newest = await client.getAlbumList2({ type: 'newest', size: 1 })
   const newestCreated = newest[0]?.created
   if (newestCreated && state.newestAlbumCreated && newestCreated > state.newestAlbumCreated) {

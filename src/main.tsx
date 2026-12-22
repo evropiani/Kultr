@@ -45,6 +45,9 @@ createRoot(container).render(
 // Remove the pre-bundle placeholder once React has painted.
 requestAnimationFrame(() => document.getElementById('kultr-boot')?.remove())
 
+// Covers kept up to 1.18, under addresses that held the sign-in (vite.config.ts).
+if ('caches' in window) void caches.delete('kultr-cover-art').catch(() => {})
+
 // Offer an update rather than reloading under someone's feet mid-track. The
 // desktop app has no service worker: the app is on disk already, and it
 // checks GitHub for new versions itself.

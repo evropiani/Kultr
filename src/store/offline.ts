@@ -135,16 +135,22 @@ export const useOffline = create<OfflineState>((set, get) => ({
 
   async remove(songIds) {
     if (!songIds.length) return
-    const removed = await removeOfflineBatch(songIds)
+    const { removed, kept } = await removeOfflineBatch(songIds)
     await get().refresh()
+    if (kept) {
+      useToast
+        .getState()
+        .show(t("%@ download(s) could not be deleted: Kultr can't change your download folder right now. Choose it again in Settings → Offline.", kept), 'warning')
+      return
+    }
     useToast
       .getState()
       .show(removed ? t("Removed %@ track(s) from offline storage.", removed) : t("Nothing to remove."), 'info')
   },
 
   cancel() {
+    // The batch reports for itself once its last request has ended.
     get().controller?.abort()
-    set({ running: false, controller: null })
   },
 
   async chooseDestination(destination) {

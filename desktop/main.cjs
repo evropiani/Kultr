@@ -19,6 +19,7 @@ const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 const { setupEditing } = require('./editing.cjs')
+const { fromApp, handleOwn, isOwnPage, setOrigin } = require('./guard.cjs')
 
 const PORTS = [41814, 41815, 41816, 41817]
 const APP_DIR = path.join(__dirname, 'app')
@@ -210,7 +211,15 @@ function startServer() {
       res.writeHead(421).end()
       return
     }
-    const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`)
+    let url
+    try {
+      url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`)
+      decodeURIComponent(url.pathname)
+    } catch {
+      // Not an address at all ("//", "/%"): answer it, don't fall over it.
+      res.writeHead(400).end()
+      return
+    }
     const handler = url.pathname === '/__kultr/file' ? sendMusicFile : sendAppFile
     handler(req, res, url).catch((err) => {
       console.warn('[kultr] request failed', url.pathname, err)
@@ -218,24 +227,108 @@ function startServer() {
       res.end()
     })
   })
-  return new Promise((resolve, reject) => {
-    const tryPort = (index) => {
-      if (index >= PORTS.length) return reject(new Error('No free port for Kultr'))
-      port = PORTS[index]
-      server.once('error', (err) => (err.code === 'EADDRINUSE' ? tryPort(index + 1) : reject(err)))
-      server.listen(port, '127.0.0.1', () => resolve(server))
+  const listen = (wanted) =>
+    new Promise((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(wanted, '127.0.0.1', () => {
+        server.removeListener('error', reject)
+        resolve()
+      })
+    })
+  return { server, listen }
+}
+
+// Everything Kultr keeps (library, sign-ins, downloads) belongs to its
+// address, port included. On another port Kultr would open empty, so it goes
+// back to the port it used before, and asks when another program has taken it.
+
+const portFile = () => path.join(app.getPath('userData'), 'port.json')
+
+/** The port Kultr's data is at, or null when it has none yet. */
+function usualPort() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(portFile(), 'utf8')).port
+    if (PORTS.includes(saved)) return saved
+  } catch {
+    /* never written: Kultr is new here, or was last opened by 1.18 or older */
+  }
+  // Chromium names a page's database folder after its address.
+  const kept = PORTS.filter((one) => fs.existsSync(path.join(app.getPath('userData'), 'IndexedDB', `http_127.0.0.1_${one}.indexeddb.leveldb`)))
+  return kept[0] ?? null
+}
+
+/** Listens on Kultr's port. False when the person chose to quit instead. */
+async function openServer() {
+  const { listen } = startServer()
+  const usual = usualPort()
+  const taken = (err) => err?.code === 'EADDRINUSE' || err?.code === 'EACCES'
+  const start = async (wanted) => {
+    port = wanted
+    await listen(wanted)
+    try {
+      fs.mkdirSync(app.getPath('userData'), { recursive: true })
+      fs.writeFileSync(portFile(), JSON.stringify({ port: wanted }))
+    } catch (err) {
+      console.warn('[kultr] could not note the port', err)
     }
-    tryPort(0)
-  })
+  }
+  const others = PORTS.filter((one) => one !== usual)
+  const startElsewhere = async () => {
+    for (const one of others) {
+      try {
+        await start(one)
+        return true
+      } catch (err) {
+        if (!taken(err)) throw err
+      }
+    }
+    throw new Error(say('No free port for Kultr.', 'Kein freier Port für Kultr.'))
+  }
+  if (usual === null) return startElsewhere()
+
+  for (;;) {
+    // A Kultr that is just closing lets go of the port within a moment.
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        await start(usual)
+        return true
+      } catch (err) {
+        if (!taken(err)) throw err
+        await new Promise((resolve) => setTimeout(resolve, 500))
+      }
+    }
+    const { response } = await dialog.showMessageBox({
+      type: 'warning',
+      title: 'Kultr',
+      message: say("Another program is using Kultr's port", 'Ein anderes Programm benutzt den Port von Kultr'),
+      detail: say(
+        `Your library and sign-ins belong to port ${usual} on this computer. Close the program that uses it (or a Kultr opened by another user) and try again. Opened on another port, Kultr starts empty; what you have stays and is back once the port is free.`,
+        `Deine Mediathek und deine Anmeldungen gehören zu Port ${usual} auf diesem Computer. Schließe das Programm, das ihn benutzt (oder ein Kultr eines anderen Benutzers), und versuche es noch einmal. Auf einem anderen Port startet Kultr leer; was du hast, bleibt erhalten und ist wieder da, sobald der Port frei ist.`,
+      ),
+      buttons: [say('Try again', 'Noch einmal versuchen'), say('Open empty', 'Leer öffnen'), say('Quit', 'Beenden')],
+      defaultId: 0,
+      cancelId: 2,
+    })
+    if (response === 2) return false
+    if (response === 1) {
+      await startElsewhere()
+      // Next time it is the usual one again.
+      fs.writeFileSync(portFile(), JSON.stringify({ port: usual }))
+      return true
+    }
+  }
 }
 
 // ---------------------------------------------------------------- bridge --
 
 ipcMain.on('kultr:info', (event) => {
-  event.returnValue = { token: TOKEN, port, version: app.getVersion(), platform: process.platform, hostname: os.hostname() }
+  // The token opens the music folders, so only Kultr's page gets it.
+  event.returnValue = !fromApp(event)
+    ? null
+    : { token: TOKEN, port, version: app.getVersion(), platform: process.platform, hostname: os.hostname() }
 })
 
-ipcMain.handle('kultr:pick-folder', async () => {
+handleOwn('kultr:pick-folder', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: say('Choose your music folder', 'Wähle deinen Musikordner'),
     properties: ['openDirectory'],
@@ -247,20 +340,28 @@ ipcMain.handle('kultr:pick-folder', async () => {
   return { path: chosen, name: path.basename(chosen) || chosen }
 })
 
-ipcMain.handle('kultr:forget-folder', (_event, root) => {
+handleOwn('kultr:forget-folder', (_event, root) => {
   if (allowedRoots.delete(root)) saveFolders()
 })
 
-ipcMain.handle('kultr:list-files', async (_event, root, extensions) => {
+/**
+ * Every wanted file in a folder that was picked. A folder that can't be read
+ * at all (its drive is unplugged) is an error, and what can't be read inside
+ * it is listed too, so that neither is taken for "the files are gone".
+ */
+handleOwn('kultr:list-files', async (_event, root, extensions) => {
   if (!resolveInside(root, '')) throw new Error('That folder was not chosen in Kultr')
   const wanted = new Set((Array.isArray(extensions) ? extensions : []).map((ext) => String(ext).toLowerCase()))
-  const out = []
+  const files = []
+  const unreadable = []
   const walk = async (dir, prefix, depth) => {
     if (depth > 24) return
     let entries
     try {
       entries = await fsp.readdir(dir, { withFileTypes: true })
-    } catch {
+    } catch (err) {
+      if (!prefix) throw new Error(say(`${path.basename(dir) || dir} can't be read`, `${path.basename(dir) || dir} ist nicht lesbar`))
+      if (err?.code !== 'ENOENT') unreadable.push(prefix)
       return
     }
     for (const entry of entries) {
@@ -273,18 +374,21 @@ ipcMain.handle('kultr:list-files', async (_event, root, extensions) => {
         if (!wanted.has(ext)) continue
         try {
           const stat = await fsp.stat(full)
-          if (stat.isFile()) out.push({ rel, size: stat.size, modified: Math.round(stat.mtimeMs) })
-        } catch {
-          /* gone since it was listed */
+          if (stat.isFile()) files.push({ rel, size: stat.size, modified: Math.round(stat.mtimeMs) })
+        } catch (err) {
+          // Gone since it was listed, or there but not readable right now.
+          if (err?.code !== 'ENOENT') unreadable.push(rel)
         }
       }
     }
   }
   await walk(path.resolve(root), '', 0)
-  return out
+  // The drive went away while it was being read.
+  if (unreadable.length) await fsp.readdir(path.resolve(root))
+  return { files, unreadable }
 })
 
-ipcMain.handle('kultr:open-external', (_event, url) => {
+handleOwn('kultr:open-external', (_event, url) => {
   if (typeof url === 'string' && /^https?:\/\//i.test(url)) void shell.openExternal(url)
 })
 
@@ -316,7 +420,7 @@ async function checkForUpdate(manual = false) {
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`)
     const release = await response.json()
     const latest = String(release.tag_name ?? '').replace(/^v/, '')
-    fs.writeFileSync(stamp, JSON.stringify({ checked: Date.now(), latest }))
+    fs.writeFileSync(stamp, JSON.stringify({ checked: Date.now(), latest, skipped: state.skipped }))
     if (latest && newer(latest, app.getVersion()) && (manual || state.skipped !== latest)) {
       const { response: choice } = await dialog.showMessageBox(mainWindow, {
         type: 'info',
@@ -371,14 +475,16 @@ function createWindow() {
   const origin = `http://127.0.0.1:${port}`
   // Links to anywhere else open in the browser.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url) && !url.startsWith(origin)) void shell.openExternal(url)
+    if (/^https?:\/\//i.test(url) && !isOwnPage(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (url.startsWith(origin)) return
+  const stay = (event, url) => {
+    if (isOwnPage(url)) return
     event.preventDefault()
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
-  })
+  }
+  mainWindow.webContents.on('will-navigate', stay)
+  mainWindow.webContents.on('will-redirect', stay)
   // Folder pickers, notifications and the like are Kultr's own; nothing else is granted.
   mainWindow.webContents.session.setPermissionRequestHandler((_wc, permission, callback) => {
     callback(['clipboard-sanitized-write', 'media', 'fullscreen', 'notifications'].includes(permission))
@@ -443,7 +549,11 @@ app.whenReady().then(async () => {
   allowedRoots = loadFolders()
   setupEditing({ resolveInside })
   try {
-    await startServer()
+    if (!(await openServer())) {
+      app.quit()
+      return
+    }
+    setOrigin(`http://127.0.0.1:${port}`)
   } catch (err) {
     dialog.showErrorBox(say('Kultr could not start', 'Kultr konnte nicht starten'), String(err?.message ?? err))
     app.quit()
