@@ -1,0 +1,292 @@
+ _   _             _     _
+| \ | |           (_)   | |
+|  \| | __ ___   ___  __| |_ __ ___  _ __ ___   ___
+| . ` |/ _` \ \ / / |/ _` | '__/ _ \| '_ ` _ \ / _ \
+| |\  | (_| |\ V /| | (_| | | | (_) | | | | | |  __/
+\_| \_/\__,_| \_/ |_|\__,_|_|  \___/|_| |_| |_|\___|
+                          Version: 0.65.0 (b2debbb3)
+
+time="2026-12-22T02:09:46Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+time="2026-12-22T02:09:46Z" level=info msg="All external integrations are DISABLED!"
+time="2026-12-22T02:09:46Z" level=info msg="Creating DB Schema"
+time="2026-12-22T02:09:47Z" level=info msg="Starting signaler"
+time="2026-12-22T02:09:47Z" level=info msg="Starting scheduler"
+time="2026-12-22T02:09:47Z" level=info msg="Periodic scan is DISABLED"
+time="2026-12-22T02:09:47Z" level=info msg="Starting artwork worker"
+time="2026-12-22T02:09:47Z" level=info msg="Creating Image cache" maxSize="100 MB" path=/home/runner/work/_temp/navidrome/data/cache/images
+time="2026-12-22T02:09:47Z" level=info msg="Running initial setup"
+time="2026-12-22T02:09:47Z" level=info msg="Finished initializing cache" cache=Image elapsedTime="242.461µs" maxSize=100MB
+time="2026-12-22T02:09:47Z" level=info msg="Periodic backup is DISABLED"
+time="2026-12-22T02:09:47Z" level=info msg="Insight Collector is DISABLED"
+time="2026-12-22T02:09:47Z" level=info msg="Setting Session Timeout" value=48h
+time="2026-12-22T02:09:47Z" level=info msg="Scheduling DB analysis check" schedule="@every 30m"
+time="2026-12-22T02:09:47Z" level=info msg="Creating new JWT secret" key=JWTSecret
+time="2026-12-22T02:09:47Z" level=info msg="Creating new JWT secret" key=JWTPublicSecret
+time="2026-12-22T02:09:47Z" level=info msg="Creating Transcoding cache" maxSize="100 MB" path=/home/runner/work/_temp/navidrome/data/cache/transcoding
+time="2026-12-22T02:09:47Z" level=info msg="Finished initializing cache" cache=Transcoding elapsedTime="181.04µs" maxSize=100MB
+time="2026-12-22T02:09:47Z" level=info msg="Starting plugin manager"
+time="2026-12-22T02:09:47Z" level=info msg="Starting plugin manager" folder=/home/runner/work/_temp/navidrome/data/plugins
+time="2026-12-22T02:09:47Z" level=info msg="Started watcher for library" libraryID=1 name="Music Library" path=/home/runner/work/Kultr/Kultr/demo-music
+time="2026-12-22T02:09:47Z" level=info msg="Login rate limit set" requestLimit=5 windowLength=20s
+time="2026-12-22T02:09:47Z" level=info msg="Found ffmpeg" path=/usr/bin/ffmpeg
+time="2026-12-22T02:09:47Z" level=info msg="Watcher started for library" absoluteLibPath=/home/runner/work/Kultr/Kultr/demo-music libraryID=1 name="Music Library" path=/home/runner/work/Kultr/Kultr/demo-music
+time="2026-12-22T02:09:47Z" level=info msg="Mounting Native API routes" path=/api
+time="2026-12-22T02:09:47Z" level=info msg="Mounting Subsonic API routes" path=/rest
+time="2026-12-22T02:09:47Z" level=info msg="Mounting Public Endpoints routes" path=/share
+time="2026-12-22T02:09:47Z" level=info msg="Mounting WebUI routes" path=/app
+time="2026-12-22T02:09:47Z" level=info msg="----> Navidrome server is ready!" address="0.0.0.0:4533" startupTime=907.3ms tlsEnabled=false
+time="2026-12-22T02:09:47Z" level=warning msg="Creating initial user" requestId=runnervmee2he/yx6WjClV0N-000003 user=demo
+time="2026-12-22T02:09:47Z" level=info msg="Registering new player" client=kultr-demo id=1sjzb3Y5qP6KC4a5qKmOkf requestId=runnervmee2he/yx6WjClV0N-000004 type=Python-urllib username=demo
+time="2026-12-22T02:09:47Z" level=info msg="Triggering on-demand scan" fullScan=true requestId=runnervmee2he/yx6WjClV0N-000004 user=demo
+time="2026-12-22T02:09:47Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+time="2026-12-22T02:09:47Z" level=info msg="All external integrations are DISABLED!"
+time="2026-12-22T02:09:47Z" level=info msg="Scanner: Starting scan" fullScan=true numLibraries=1
+time="2026-12-22T02:09:47Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=7.8ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Kestrel Park"
+time="2026-12-22T02:09:47Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=7.8ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Lumen Atlas"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=3 elapsed=380.1ms imageCount=1 library="Music Library" plsCount=0 tracksImported=3 tracksMissing=0 ​folder="Marisol Vane/Paper Suns"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=385.6ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Kestrel Park/Cascade"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed="965.469µs" imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Marisol Vane"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=389.3ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Kestrel Park/Open Hours"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=389ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Lumen Atlas/Northern Glass"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=381.3ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Marisol Vane/Field Recordings"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=10.7ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Nocturne Machine/Low Orbit"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=3 elapsed=14.4ms imageCount=1 library="Music Library" plsCount=0 tracksImported=3 tracksMissing=0 ​folder="Nocturne Machine/Midnight Transit"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=8.6ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Nocturne Machine"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=5 elapsed=383.2ms imageCount=1 library="Music Library" plsCount=0 tracksImported=5 tracksMissing=0 ​folder="Signal Drift/Carrier Wave"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=486.1ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Signal Drift/Quartz"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=25.9ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Signal Drift"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=21.7ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="The Glass Harbour/Salt and Static"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=6.6ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="The Glass Harbour"
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=7.3ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+time="2026-12-22T02:09:48Z" level=info msg="Scanner: Finished scanning all libraries" duration=576.1ms
+time="2026-12-22T02:09:48Z" level=info msg="DB analysis complete" elapsed=151.9ms
+time="2026-12-22T02:09:48Z" level=info msg="On-demand scan complete" elapsed=751.6ms requestId=runnervmee2he/yx6WjClV0N-000004 user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000018 timestamp="2026-12-18 10:17:14.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000019 timestamp="2026-12-12 12:09:43.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000020 timestamp="2026-12-06 06:57:59.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000021 timestamp="2026-12-20 22:02:04.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000022 timestamp="2026-12-20 07:57:58.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000023 timestamp="2026-12-02 03:44:10.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000024 timestamp="2026-12-09 01:59:21.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000025 timestamp="2026-12-19 19:19:42.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000026 timestamp="2026-12-13 05:08:02.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000027 timestamp="2026-12-07 22:39:52.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000028 timestamp="2026-12-20 16:22:35.634 +0000 UTC" title=Carrier user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000029 timestamp="2026-12-16 21:05:33.634 +0000 UTC" title=Handshake user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000030 timestamp="2026-12-21 04:19:13.634 +0000 UTC" title=Handshake user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000031 timestamp="2026-12-20 00:05:43.634 +0000 UTC" title=Handshake user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000032 timestamp="2026-12-11 13:32:47.634 +0000 UTC" title=Handshake user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000033 timestamp="2026-12-20 09:28:10.634 +0000 UTC" title="Static Bloom" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000034 timestamp="2026-12-16 05:58:01.634 +0000 UTC" title="Static Bloom" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000035 timestamp="2026-12-19 21:19:09.634 +0000 UTC" title="Static Bloom" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000036 timestamp="2026-12-11 18:51:46.634 +0000 UTC" title="Night Bus" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000037 timestamp="2026-12-20 15:43:44.634 +0000 UTC" title="Night Bus" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000038 timestamp="2026-12-02 00:29:13.634 +0000 UTC" title="Night Bus" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000039 timestamp="2026-12-08 08:45:45.634 +0000 UTC" title="Night Bus" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000040 timestamp="2026-12-06 18:47:49.634 +0000 UTC" title=Cascade user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000041 timestamp="2026-12-20 14:07:33.634 +0000 UTC" title="Sunday Engines" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000042 timestamp="2026-12-08 01:58:35.634 +0000 UTC" title="Sunday Engines" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000043 timestamp="2026-12-07 21:03:38.634 +0000 UTC" title="Sunday Engines" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000044 timestamp="2026-12-12 11:04:48.634 +0000 UTC" title="Sunday Engines" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000045 timestamp="2026-12-20 23:01:37.634 +0000 UTC" title="Long Way Round" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000046 timestamp="2026-12-01 06:04:09.634 +0000 UTC" title="Field Recordings" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000047 timestamp="2026-12-18 20:35:00.634 +0000 UTC" title="Field Recordings" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000048 timestamp="2026-12-15 01:27:13.634 +0000 UTC" title="Field Recordings" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000049 timestamp="2026-12-11 21:59:49.634 +0000 UTC" title="Field Recordings" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000050 timestamp="2026-12-08 23:11:27.634 +0000 UTC" title="Hollow Oak" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000051 timestamp="2026-12-14 14:27:34.634 +0000 UTC" title=Kindling user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000052 timestamp="2026-12-08 11:47:23.634 +0000 UTC" title=Kindling user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000053 timestamp="2026-12-02 06:44:06.634 +0000 UTC" title=Kindling user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000054 timestamp="2026-12-05 12:52:04.634 +0000 UTC" title=Kindling user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000055 timestamp="2026-12-19 14:07:44.634 +0000 UTC" title="Low Orbit" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000056 timestamp="2026-12-08 05:24:45.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000057 timestamp="2026-12-06 13:58:09.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000058 timestamp="2026-12-17 12:43:13.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000059 timestamp="2026-12-13 01:13:33.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000060 timestamp="2026-12-19 17:24:21.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000061 timestamp="2026-12-08 19:04:44.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000062 timestamp="2026-12-04 19:19:43.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000063 timestamp="2026-12-20 13:35:09.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000064 timestamp="2026-12-08 09:23:41.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000065 timestamp="2026-12-20 15:26:35.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000066 timestamp="2026-12-07 01:33:50.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000067 timestamp="2026-12-17 02:11:01.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000068 timestamp="2026-12-10 00:58:51.634 +0000 UTC" title="Sodium Lights" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000069 timestamp="2026-12-11 17:04:21.634 +0000 UTC" title=Re-entry user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000070 timestamp="2026-12-03 05:23:41.634 +0000 UTC" title=Re-entry user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000071 timestamp="2026-12-14 11:09:33.634 +0000 UTC" title=Re-entry user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000072 timestamp="2026-12-10 18:55:50.634 +0000 UTC" title=Re-entry user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000073 timestamp="2026-12-11 02:09:51.634 +0000 UTC" title=Telemetry user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000074 timestamp="2026-12-13 07:31:34.634 +0000 UTC" title=Telemetry user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000075 timestamp="2026-12-14 19:32:11.634 +0000 UTC" title=Telemetry user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000076 timestamp="2026-12-16 01:26:39.634 +0000 UTC" title=Telemetry user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000077 timestamp="2026-12-05 02:58:10.634 +0000 UTC" title="Midnight Transit" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000078 timestamp="2026-12-20 02:28:45.634 +0000 UTC" title="Neon Commute" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000079 timestamp="2026-12-14 19:15:19.634 +0000 UTC" title="Last Train" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000080 timestamp="2026-12-09 08:12:51.634 +0000 UTC" title="Last Train" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000081 timestamp="2026-12-10 01:44:13.634 +0000 UTC" title="Last Train" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Nocturne Machine" requestId=runnervmee2he/yx6WjClV0N-000082 timestamp="2026-12-13 18:04:27.634 +0000 UTC" title="Last Train" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000083 timestamp="2026-12-15 02:25:38.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000084 timestamp="2026-12-07 07:25:08.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000085 timestamp="2026-12-20 07:31:14.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000086 timestamp="2026-12-19 05:23:06.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000087 timestamp="2026-12-09 15:56:27.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000088 timestamp="2026-12-11 22:35:20.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000089 timestamp="2026-12-18 02:03:57.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000090 timestamp="2026-12-03 17:05:48.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000091 timestamp="2026-12-13 18:54:04.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000092 timestamp="2026-12-18 09:37:33.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000093 timestamp="2026-12-10 05:19:18.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000094 timestamp="2026-12-11 20:30:22.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000095 timestamp="2026-12-08 04:21:05.634 +0000 UTC" title="Drift Ice" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000096 timestamp="2026-12-02 22:28:57.634 +0000 UTC" title="Drift Ice" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000097 timestamp="2026-12-02 05:26:16.634 +0000 UTC" title="Drift Ice" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000098 timestamp="2026-12-14 11:23:31.634 +0000 UTC" title="Drift Ice" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000099 timestamp="2026-12-05 05:07:27.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000100 timestamp="2026-12-13 14:10:10.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000101 timestamp="2026-12-07 15:55:04.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000102 timestamp="2026-12-10 00:49:45.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000103 timestamp="2026-12-08 00:20:59.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000104 timestamp="2026-12-02 17:56:24.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000105 timestamp="2026-12-11 00:24:16.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000106 timestamp="2026-12-20 10:06:21.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000107 timestamp="2026-12-01 16:50:47.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000108 timestamp="2026-12-19 19:38:22.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000109 timestamp="2026-12-15 12:54:44.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000110 timestamp="2026-12-05 04:06:24.634 +0000 UTC" title="Open Hours" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000111 timestamp="2026-12-05 23:15:59.634 +0000 UTC" title="Open Hours" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000112 timestamp="2026-12-20 12:17:53.634 +0000 UTC" title="Open Hours" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000113 timestamp="2026-12-06 09:11:00.634 +0000 UTC" title=Streetlight user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000114 timestamp="2026-12-08 01:29:06.634 +0000 UTC" title=Streetlight user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000115 timestamp="2026-12-15 04:22:27.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000116 timestamp="2026-12-04 16:41:50.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000117 timestamp="2026-12-12 17:25:24.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000118 timestamp="2026-12-05 20:38:41.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000119 timestamp="2026-12-13 16:01:05.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000120 timestamp="2026-12-21 13:01:10.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000121 timestamp="2026-12-10 21:12:22.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000122 timestamp="2026-12-13 11:05:25.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000123 timestamp="2026-12-18 00:16:05.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000124 timestamp="2026-12-07 06:16:36.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000125 timestamp="2026-12-19 05:57:00.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000126 timestamp="2026-12-10 02:33:58.634 +0000 UTC" title="Paper Suns" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Marisol Vane" requestId=runnervmee2he/yx6WjClV0N-000127 timestamp="2026-12-03 10:38:06.634 +0000 UTC" title="The Orchard" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000128 timestamp="2026-12-18 22:49:01.634 +0000 UTC" title="Quartz II" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000129 timestamp="2026-12-04 04:02:07.634 +0000 UTC" title="Quartz II" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000130 timestamp="2026-12-12 10:22:16.634 +0000 UTC" title=Prism user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000131 timestamp="2026-12-10 00:55:37.634 +0000 UTC" title="Low Tide Radio" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000132 timestamp="2026-12-20 03:13:16.634 +0000 UTC" title="Low Tide Radio" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000133 timestamp="2026-12-18 01:14:52.634 +0000 UTC" title="Low Tide Radio" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000134 timestamp="2026-12-12 08:11:18.634 +0000 UTC" title=Glasshouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000135 timestamp="2026-12-08 18:05:28.634 +0000 UTC" title=Glasshouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000136 timestamp="2026-12-15 08:18:37.634 +0000 UTC" title=Glasshouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000137 timestamp="2026-12-02 04:53:53.634 +0000 UTC" title="Salt and Static" user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000138 timestamp="2026-12-01 02:51:21.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000139 timestamp="2026-12-08 17:38:13.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000140 timestamp="2026-12-15 07:58:16.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000141 timestamp="2026-12-04 22:39:26.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000142 timestamp="2026-12-12 00:14:08.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000143 timestamp="2026-12-13 09:09:50.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000144 timestamp="2026-12-05 12:26:53.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000145 timestamp="2026-12-12 20:32:24.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:48Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000146 timestamp="2026-12-16 11:44:27.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:49Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000147 timestamp="2026-12-18 10:14:43.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:49Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000148 timestamp="2026-12-20 01:49:16.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:49Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000149 timestamp="2026-12-17 19:30:32.634 +0000 UTC" title=Lighthouse user=demo
+time="2026-12-22T02:09:49Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000150 timestamp="2026-12-16 11:02:19.634 +0000 UTC" title=Undertow user=demo
+time="2026-12-22T02:09:49Z" level=info msg=Scrobbled artist="The Glass Harbour" requestId=runnervmee2he/yx6WjClV0N-000151 timestamp="2026-12-21 19:08:09.634 +0000 UTC" title="Harbour Lights" user=demo
+time="2026-12-22T02:09:49Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000152 timestamp="2026-12-22 01:59:48.634 +0000 UTC" title=Meridian user=demo
+time="2026-12-22T02:09:49Z" level=info msg=Scrobbled artist="Lumen Atlas" requestId=runnervmee2he/yx6WjClV0N-000153 timestamp="2026-12-22 01:49:48.634 +0000 UTC" title=Aurora user=demo
+time="2026-12-22T02:09:49Z" level=info msg=Scrobbled artist="Kestrel Park" requestId=runnervmee2he/yx6WjClV0N-000154 timestamp="2026-12-22 01:39:48.634 +0000 UTC" title="Late Shift" user=demo
+time="2026-12-22T02:09:49Z" level=info msg=Scrobbled artist="Signal Drift" requestId=runnervmee2he/yx6WjClV0N-000155 timestamp="2026-12-22 01:29:48.634 +0000 UTC" title="Quartz II" user=demo
+time="2026-12-22T02:09:49Z" level=warning msg="Full scan required after migration"
+time="2026-12-22T02:09:49Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+time="2026-12-22T02:09:49Z" level=info msg="All external integrations are DISABLED!"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Starting scan" fullScan=true numLibraries=1
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=8.6ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Lumen Atlas"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=13.5ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Kestrel Park"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=37.7ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Kestrel Park/Cascade"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed="780.272µs" imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Marisol Vane"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=3 elapsed=22.7ms imageCount=1 library="Music Library" plsCount=0 tracksImported=3 tracksMissing=0 ​folder="Marisol Vane/Paper Suns"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=35.7ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Lumen Atlas/Northern Glass"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=35.9ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Kestrel Park/Open Hours"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=12.3ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Nocturne Machine/Low Orbit"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=31.2ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Marisol Vane/Field Recordings"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=3 elapsed=15ms imageCount=1 library="Music Library" plsCount=0 tracksImported=3 tracksMissing=0 ​folder="Nocturne Machine/Midnight Transit"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=11.2ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Nocturne Machine"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=5 elapsed=25.4ms imageCount=1 library="Music Library" plsCount=0 tracksImported=5 tracksMissing=0 ​folder="Signal Drift/Carrier Wave"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=25.5ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="Signal Drift/Quartz"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=13.9ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Signal Drift"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=4 elapsed=66.9ms imageCount=1 library="Music Library" plsCount=0 tracksImported=4 tracksMissing=0 ​folder="The Glass Harbour/Salt and Static"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=7.3ms imageCount=1 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="The Glass Harbour"
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=11.8ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+time="2026-12-22T02:09:49Z" level=info msg="Scanner: Finished scanning all libraries" duration=154.5ms
+time="2026-12-22T02:09:49Z" level=info msg="DB analysis complete" elapsed=164.7ms
+time="2026-12-22T02:09:49Z" level=info msg="Scan completed"
+time="2026-12-22T02:10:05Z" level=info msg="Registering new player" client=Kultr id=3GKiOSBn7rki8ykhwsGual requestId=runnervmee2he/yx6WjClV0N-000206 type="Headless Chrome/Linux" username=demo
+time="2026-12-22T02:10:38Z" level=info msg="Streaming file" artist="Marisol Vane" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000262 sampleRate=44100 title="Rain on Tin" transcoding=true user=demo
+time="2026-12-22T02:10:38Z" level=info msg="Streaming file" artist="The Glass Harbour" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000261 sampleRate=44100 title=Undertow transcoding=true user=demo
+time="2026-12-22T02:10:40Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000271 sampleRate=44100 title=Streetlight transcoding=true user=demo
+time="2026-12-22T02:10:41Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000272 sampleRate=44100 title=Carrier transcoding=true user=demo
+time="2026-12-22T02:10:43Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000273 sampleRate=44100 title="Paper Planes" transcoding=true user=demo
+time="2026-12-22T02:10:44Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000274 sampleRate=44100 title=Re-entry transcoding=true user=demo
+time="2026-12-22T02:10:46Z" level=info msg="Streaming file" artist="Marisol Vane" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000275 sampleRate=44100 title="Paper Suns" transcoding=true user=demo
+time="2026-12-22T02:10:47Z" level=info msg="Streaming file" artist="Marisol Vane" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000276 sampleRate=44100 title="The Orchard" transcoding=true user=demo
+time="2026-12-22T02:10:49Z" level=info msg="Streaming file" artist="Marisol Vane" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000277 sampleRate=44100 title=Kindling transcoding=true user=demo
+time="2026-12-22T02:10:50Z" level=info msg="Streaming file" artist="Lumen Atlas" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000278 sampleRate=44100 title="Polar Light" transcoding=true user=demo
+time="2026-12-22T02:10:52Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000279 sampleRate=44100 title="Midnight Transit" transcoding=true user=demo
+time="2026-12-22T02:10:53Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000280 sampleRate=44100 title="Low Orbit" transcoding=true user=demo
+time="2026-12-22T02:10:55Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000281 sampleRate=44100 title=Cascade transcoding=true user=demo
+time="2026-12-22T02:10:56Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000282 sampleRate=44100 title="Night Bus" transcoding=true user=demo
+time="2026-12-22T02:10:58Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000283 sampleRate=44100 title="Open Hours" transcoding=true user=demo
+time="2026-12-22T02:10:59Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000284 sampleRate=44100 title=Glasshouse transcoding=true user=demo
+time="2026-12-22T02:11:01Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000285 sampleRate=44100 title="Corner Store" transcoding=true user=demo
+time="2026-12-22T02:11:02Z" level=info msg="Streaming file" artist="The Glass Harbour" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000286 sampleRate=44100 title="Salt and Static" transcoding=true user=demo
+time="2026-12-22T02:11:04Z" level=info msg="Streaming file" artist="The Glass Harbour" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000287 sampleRate=44100 title=Lighthouse transcoding=true user=demo
+time="2026-12-22T02:11:06Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000288 sampleRate=44100 title="Last Train" transcoding=true user=demo
+time="2026-12-22T02:11:07Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000289 sampleRate=44100 title="Static Bloom" transcoding=true user=demo
+time="2026-12-22T02:11:09Z" level=info msg="Streaming file" artist="Marisol Vane" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000290 sampleRate=44100 title="Small Hours" transcoding=true user=demo
+time="2026-12-22T02:11:10Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000291 sampleRate=44100 title="Quartz II" transcoding=true user=demo
+time="2026-12-22T02:11:13Z" level=info msg="Streaming file" artist="Lumen Atlas" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000292 sampleRate=44100 title=Aurora transcoding=true user=demo
+time="2026-12-22T02:11:13Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000293 sampleRate=44100 title="Sodium Lights" transcoding=true user=demo
+time="2026-12-22T02:11:15Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000294 sampleRate=44100 title="Sunday Engines" transcoding=true user=demo
+time="2026-12-22T02:11:17Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000295 sampleRate=44100 title="Late Shift" transcoding=true user=demo
+time="2026-12-22T02:11:19Z" level=info msg="Streaming file" artist="Marisol Vane" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000296 sampleRate=44100 title="Field Recordings" transcoding=true user=demo
+time="2026-12-22T02:11:21Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000297 sampleRate=44100 title="Long Way Round" transcoding=true user=demo
+time="2026-12-22T02:11:23Z" level=info msg="Streaming file" artist="Lumen Atlas" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000298 sampleRate=44100 title=Meridian transcoding=true user=demo
+time="2026-12-22T02:11:25Z" level=info msg="Streaming file" artist="Marisol Vane" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000299 sampleRate=44100 title="Hollow Oak" transcoding=true user=demo
+time="2026-12-22T02:11:27Z" level=info msg="Streaming file" artist="Lumen Atlas" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000300 sampleRate=44100 title="Drift Ice" transcoding=true user=demo
+time="2026-12-22T02:11:29Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000301 sampleRate=44100 title="Neon Commute" transcoding=true user=demo
+time="2026-12-22T02:11:31Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000302 sampleRate=44100 title="Low Tide Radio" transcoding=true user=demo
+time="2026-12-22T02:11:32Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000303 sampleRate=44100 title=Afterglow transcoding=true user=demo
+time="2026-12-22T02:11:35Z" level=info msg="Streaming file" artist="The Glass Harbour" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000304 sampleRate=44100 title="Harbour Lights" transcoding=true user=demo
+time="2026-12-22T02:11:36Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000305 sampleRate=44100 title=Telemetry transcoding=true user=demo
+time="2026-12-22T02:11:38Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000306 sampleRate=44100 title=Handshake transcoding=true user=demo
+time="2026-12-22T02:11:39Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=false channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000307 sampleRate=44100 title=Prism transcoding=true user=demo
+time="2026-12-22T02:11:48Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000333 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:11:48Z" level=info msg="Now Playing" artist="Nocturne Machine" player="Kultr [Headless Chrome/Linux]" position=0 requestId=runnervmee2he/yx6WjClV0N-000335 title="Midnight Transit" user=demo
+time="2026-12-22T02:11:54Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000348 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:12:12Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000397 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:12:29Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000419 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:12:46Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000436 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:13:18Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000489 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:13:35Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000497 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:13:55Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000519 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:14:14Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000527 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:14:31Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000531 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:14:49Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000536 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:15:06Z" level=info msg="Streaming file" artist="Nocturne Machine" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000628 sampleRate=0 title="Midnight Transit" transcoding=false user=demo
+time="2026-12-22T02:15:23Z" level=info msg="Streaming file" artist="Lumen Atlas" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000644 sampleRate=0 title=Aurora transcoding=false user=demo
+time="2026-12-22T02:15:23Z" level=info msg="Now Playing" artist="Lumen Atlas" player="Kultr [Headless Chrome/Linux]" position=0 requestId=runnervmee2he/yx6WjClV0N-000645 title=Aurora user=demo
+time="2026-12-22T02:16:16Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000720 sampleRate=0 title="Quartz II" transcoding=false user=demo
+time="2026-12-22T02:16:16Z" level=info msg="Now Playing" artist="Signal Drift" player="Kultr [Headless Chrome/Linux]" position=0 requestId=runnervmee2he/yx6WjClV0N-000722 title="Quartz II" user=demo
+time="2026-12-22T02:16:16Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=true channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000723 sampleRate=44100 title="Low Tide Radio" transcoding=true user=demo
+time="2026-12-22T02:16:17Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=true channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000725 sampleRate=44100 title="Quartz II" transcoding=true user=demo
+time="2026-12-22T02:16:18Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=96 cached=true channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000734 sampleRate=44100 title=Prism transcoding=true user=demo
+time="2026-12-22T02:16:19Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000738 sampleRate=0 title="Quartz II" transcoding=false user=demo
+time="2026-12-22T02:16:37Z" level=info msg="Streaming file" artist="Signal Drift" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000791 sampleRate=0 title="Quartz II" transcoding=false user=demo
+time="2026-12-22T02:17:30Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=0 cached=false channels=0 format=raw originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000915 sampleRate=0 title="Late Shift" transcoding=false user=demo
+time="2026-12-22T02:17:30Z" level=info msg="Now Playing" artist="Kestrel Park" player="Kultr [Headless Chrome/Linux]" position=0 requestId=runnervmee2he/yx6WjClV0N-000917 title="Late Shift" user=demo
+time="2026-12-22T02:17:30Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=true channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000918 sampleRate=44100 title="Corner Store" transcoding=true user=demo
+time="2026-12-22T02:17:31Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=true channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000920 sampleRate=44100 title="Late Shift" transcoding=true user=demo
+time="2026-12-22T02:17:32Z" level=info msg="Streaming file" artist="Kestrel Park" bitDepth=0 bitRate=96 cached=true channels=2 format=mp3 originalBitRate=192 originalFormat=mp3 requestId=runnervmee2he/yx6WjClV0N-000929 sampleRate=44100 title="Open Hours" transcoding=true user=demo
