@@ -1,0 +1,79 @@
+name: Screenshots
+
+# Pictures of Kultr on the web and the desktop (the same pages), taken with
+# the demo library from scripts/demo: music, covers and names made by that
+# script, so everything shown is free to use. Started by hand; the pictures
+# go to the ci-screenshots branch, and the chosen ones are copied into
+# docs/screenshots and the websites.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the web app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:only
+
+      - name: Demo library
+        id: library
+        uses: actions/cache@v4
+        with:
+          path: demo-music
+          key: demo-music-${{ hashFiles('scripts/demo/library.py') }}
+
+      - name: Make the demo library
+        if: steps.library.outputs.cache-hit != 'true'
+        run: |
+          pip install --quiet numpy soundfile mutagen pillow
+          python scripts/demo/library.py demo-music
+
+      - name: Start the demo server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/demo/server.sh demo-music 4533
+
+      - name: Take the pictures
+        run: |
+          npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://localhost:4173/ > /dev/null && break; sleep 1; done
+          mkdir -p tools && cd tools && npm init -y > /dev/null && npm i --no-audit --no-fund playwright@1 > /dev/null
+          npx playwright install --with-deps chromium > /dev/null
+          cd ..
+          cp scripts/screenshots.mjs tools/
+          node tools/screenshots.mjs http://localhost:4173 http://127.0.0.1:4533 shots
+
+      - name: Publish the pictures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d shots ] || exit 0
+          cp "$RUNNER_TEMP/navidrome/navidrome.log" shots/ 2>/dev/null || true
+          cd shots
+          git init -q
+          git checkout -q -b ci-screenshots
+          git add .
+          git -c user.name="Kultr CI" -c user.email="ci@kultr.invalid" commit -qm "Screenshots for ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots
