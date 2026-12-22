@@ -93,7 +93,7 @@ export interface Device {
 
 export interface JoinRequest {
   /** Which question this is: a device that asks twice is two of them. */
-  c: string
+  q: string
   id: string
   name: string
   os: DeviceOs
@@ -606,7 +606,7 @@ const SILENT_MS = 8_000
 async function ask(room: string, linkKey: Bytes, account: boolean, mine: number): Promise<void> {
   const [lock, keys] = await Promise.all([Lock.link(room, linkKey), newKeyPair()])
   const r = randomBytes(16)
-  const c = await commitment(keys.pub, r)
+  const q = await commitment(keys.pub, r)
   if (mine !== turn) return
   line?.close()
   me = null
@@ -622,7 +622,7 @@ async function ask(room: string, linkKey: Bytes, account: boolean, mine: number)
       if (mine === turn && now().phase === 'asking') void ask(room, linkKey, account, mine)
       return
     }
-    const base = { k: 'ask' as const, s: session, n: ++count, id: saved.id, name: now().name, os: thisOs(), c }
+    const base = { k: 'ask' as const, s: session, n: ++count, id: saved.id, name: now().name, os: thisOs(), q }
     const message: Ask = checked ? { ...base, pub: keys.pub, r: toBase64url(r), t: checked.t } : base
     const sealed = await lock.seal(message)
     if (mine !== turn || through !== line || now().phase !== 'asking') return
@@ -649,12 +649,12 @@ async function ask(room: string, linkKey: Bytes, account: boolean, mine: number)
         .then(async () => {
           const message = readMessage<LinkMessage>(await lock.open(sealed))
           if (!message || mine !== turn || through !== line || now().phase !== 'asking') return
-          if (message.k === 'ask' || message.to !== saved.id || message.c !== c) return
+          if (message.k === 'ask' || message.to !== saved.id || message.q !== q) return
           if (message.k === 'check') {
             // The first answer counts: another one can't change the number.
             if (checked) return
             checked = { t: message.t, a: fromBase64url(message.a), at: Date.now() }
-            show({ number: await checkNumber(c, r, checked.a), unanswered: false })
+            show({ number: await checkNumber(q, r, checked.a), unanswered: false })
             await knock()
             return
           }
@@ -668,7 +668,7 @@ async function ask(room: string, linkKey: Bytes, account: boolean, mine: number)
           if (typeof given.s !== 'string' || typeof given.p !== 'string') return
           const secret = fromBase64url(given.s)
           // The number came from this group, and nobody in between.
-          if (toBase64url(await checkAnswer(secret, c, checked.t)) !== toBase64url(checked.a)) return
+          if (toBase64url(await checkAnswer(secret, q, checked.t)) !== toBase64url(checked.a)) return
           // Only the account's own devices know the secret this room is made from.
           if (account && (await roomOf(secret)) !== room) return
           if (mine !== turn) return
@@ -717,61 +717,61 @@ const refused = new Set<string>()
 let oldKultrAt = -Infinity
 
 function forgetRequests(connection: string): void {
-  const left = [...doors].filter(([, waiting]) => waiting.from === connection).map(([c]) => c)
+  const left = [...doors].filter(([, waiting]) => waiting.from === connection).map(([q]) => q)
   if (left.length) closeRequests(left)
 }
 
 function closeRequests(questions: string[]): void {
-  for (const c of questions) doors.delete(c)
-  show((state) => ({ requests: state.requests.filter((request) => !questions.includes(request.c)) }))
+  for (const q of questions) doors.delete(q)
+  show((state) => ({ requests: state.requests.filter((request) => !questions.includes(request.q)) }))
 }
 
 async function heardAtTheDoor(from: string, message: LinkMessage, door: Door): Promise<void> {
   if (message.k === 'check') return
   if (message.k !== 'ask') {
     // Answered on another device.
-    if (doors.get(message.c)?.id === message.to) closeRequests([message.c])
+    if (doors.get(message.q)?.id === message.to) closeRequests([message.q])
     return
   }
   if (message.id === saved.id || !group) return
-  const { c } = message
-  if (!c) {
+  const { q } = message
+  if (!q) {
     // Up to 1.18, a device in between could have made the numbers match.
     if (performance.now() - oldKultrAt > 10 * 60_000) toast(t('“%@” wants to be linked for “Play on device”, but its Kultr is too old. Update it first.', message.name.slice(0, 60)), 'warning')
     oldKultrAt = performance.now()
     return
   }
-  if (refused.has(c) || !door.keeper.hears(c, Date.now())) return
+  if (refused.has(q) || !door.keeper.hears(q, Date.now())) return
   const secret = fromBase64url(group.secret)
   if (!message.pub) {
     const step = stepAt(Date.now())
-    const check: Check = { k: 'check', s: toBase64url(randomBytes(9)), n: 1, to: message.id, c, t: step, a: toBase64url(await checkAnswer(secret, c, step)) }
+    const check: Check = { k: 'check', s: toBase64url(randomBytes(9)), n: 1, to: message.id, q, t: step, a: toBase64url(await checkAnswer(secret, q, step)) }
     door.line.send(await door.lock.seal(check), from)
     return
   }
   const r = fromBase64url(message.r!)
-  if (!timely(message.t!, Date.now()) || (await commitment(message.pub, r)) !== c) return
-  const number = await checkNumber(c, r, await checkAnswer(secret, c, message.t!))
+  if (!timely(message.t!, Date.now()) || (await commitment(message.pub, r)) !== q) return
+  const number = await checkNumber(q, r, await checkAnswer(secret, q, message.t!))
   // One for each connection, and none that pushes another off the screen.
-  const before = [...doors].filter(([other, waiting]) => other !== c && waiting.from === from).map(([other]) => other)
+  const before = [...doors].filter(([other, waiting]) => other !== q && waiting.from === from).map(([other]) => other)
   if (before.length) closeRequests(before)
-  if (!doors.has(c) && doors.size >= WAITING) return
-  doors.set(c, { door, id: message.id, pub: message.pub, from })
+  if (!doors.has(q) && doors.size >= WAITING) return
+  doors.set(q, { door, id: message.id, pub: message.pub, from })
   show((state) => {
-    const request: JoinRequest = { c, id: message.id, name: message.name.slice(0, 60), os: message.os, number }
-    const known = state.requests.some((entry) => entry.c === c)
-    return { requests: known ? state.requests.map((entry) => (entry.c === c ? request : entry)) : [...state.requests, request] }
+    const request: JoinRequest = { q, id: message.id, name: message.name.slice(0, 60), os: message.os, number }
+    const known = state.requests.some((entry) => entry.q === q)
+    return { requests: known ? state.requests.map((entry) => (entry.q === q ? request : entry)) : [...state.requests, request] }
   })
 }
 
 /** The answer to "Allow this device?" */
-export async function answer(c: string, allow: boolean): Promise<void> {
-  const waiting = doors.get(c)
-  closeRequests([c])
+export async function answer(q: string, allow: boolean): Promise<void> {
+  const waiting = doors.get(q)
+  closeRequests([q])
   if (!waiting || !group) return
-  const base = { s: toBase64url(randomBytes(9)), n: 1, to: waiting.id, c }
+  const base = { s: toBase64url(randomBytes(9)), n: 1, to: waiting.id, q }
   if (!allow) {
-    refused.add(c)
+    refused.add(q)
     waiting.door.line.send(await waiting.door.lock.seal({ ...base, k: 'deny' } satisfies Deny))
     return
   }

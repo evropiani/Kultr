@@ -368,14 +368,14 @@ export function AllowDevice() {
   return (
     <Modal
       open={Boolean(request)}
-      onClose={() => request && void answer(request.c, false)}
+      onClose={() => request && void answer(request.q, false)}
       title={t('Allow this device?')}
       footer={
         <>
-          <button className="pill" onClick={() => request && void answer(request.c, false)}>
+          <button className="pill" onClick={() => request && void answer(request.q, false)}>
             {t('Don’t allow')}
           </button>
-          <button className="pill pill-accent" onClick={() => request && void answer(request.c, true)}>
+          <button className="pill pill-accent" onClick={() => request && void answer(request.q, true)}>
             <Check size={14} />
             {t('Allow')}
           </button>

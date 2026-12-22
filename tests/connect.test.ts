@@ -133,12 +133,12 @@ async function main() {
   const key = 'A'.repeat(43)
   const steps = [
     { ...at, k: 'ask', pub: 'old' },
-    { ...at, k: 'ask', c: key },
-    { ...at, k: 'ask', c: key, pub: 'p', r: 'B'.repeat(22), t: 5 },
-    { ...base, k: 'check', to: 'i', c: key, a: key, t: 5 },
+    { ...at, k: 'ask', q: key },
+    { ...at, k: 'ask', q: key, pub: 'p', r: 'B'.repeat(22), t: 5 },
+    { ...base, k: 'check', to: 'i', q: key, a: key, t: 5 },
   ]
   assert('the steps of being let in', steps.every((step) => readMessage(step) !== null))
-  const wrong = [{ ...at, k: 'ask' }, { ...at, k: 'ask', c: 'short' }, { ...at, k: 'ask', c: key, pub: 'p' }, { ...base, k: 'check', to: 'i', c: key, a: 'x', t: 5 }, { ...base, k: 'allow', to: 'i', pub: 'p', box: 'b' }]
+  const wrong = [{ ...at, k: 'ask' }, { ...at, k: 'ask', q: 'short' }, { ...at, k: 'ask', q: key, pub: 'p' }, { ...base, k: 'check', to: 'i', q: key, a: 'x', t: 5 }, { ...base, k: 'allow', to: 'i', pub: 'p', box: 'b' }]
   assert('and what isn’t one', wrong.every((step) => readMessage(step) === null))
 
   if (failures) {

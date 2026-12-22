@@ -147,23 +147,23 @@ minutes. A device linked by a code never looks at the playlist.
 With the link key (`l`):
 
 1. The asking device makes a P-256 key pair and 16 random bytes `r`, and
-   works out its question `c` = base64url(SHA-256(`pub` ‖ `r`)), where `pub` is
-   the public key (65 bytes, uncompressed). It sends `ask` `{id, name, os, c}`:
+   works out its question `q` = base64url(SHA-256(`pub` ‖ `r`)), where `pub` is
+   the public key (65 bytes, uncompressed). It sends `ask` `{id, name, os, q}`:
    `id` is the device's own, `os` one of `web`, `desktop`, `ios`, `android`.
-2. Every device of the group answers `check` `{to, c, t, a}`, to that
+2. Every device of the group answers `check` `{to, q, t, a}`, to that
    connection only. `t` is the time in steps of ten minutes (Unix seconds /
    600, rounded down) and `a` = base64url(HKDF(`S`, info `kultr/check/2`, salt
-   `c` ‖ `t`)), with `c` as its 32 bytes and `t` as 8 bytes, big-endian. All
+   `q` ‖ `t`)), with `q` as its 32 bytes and `t` as 8 bytes, big-endian. All
    devices of a group arrive at the same `a`, and nobody without `S` does.
-3. The asking device takes the first `check` for its `c` and no other, and
-   sends `ask` again, now `{id, name, os, c, pub, r, t}`. It repeats what it
+3. The asking device takes the first `check` for its `q` and no other, and
+   sends `ask` again, now `{id, name, os, q, pub, r, t}`. It repeats what it
    has got to on connecting and whenever someone joins; when the answer is
    older than nine minutes it begins anew with another key.
-4. The others make sure that `c` comes from `pub` and `r` and that `t` is at
+4. The others make sure that `q` comes from `pub` and `r` and that `t` is at
    most one step away from now, work out `a` themselves, and show **Allow this
    device?** Both sides show the same six digits: the first four bytes
-   (big-endian) of SHA-256(`kultr/check/2` ‖ `c` ‖ `r` ‖ `a`), modulo 1,000,000.
-5. `allow` `{to, c, pub, box}` or `deny` `{to, c}`. `pub` is the answering
+   (big-endian) of SHA-256(`kultr/check/2` ‖ `q` ‖ `r` ‖ `a`), modulo 1,000,000.
+5. `allow` `{to, q, pub, box}` or `deny` `{to, q}`. `pub` is the answering
    device's P-256 key made for this answer. The box is base64url(nonce ‖
    AES-256-GCM of `{"s": base64url(S), "p": base64url(P)}` ‖ tag) with
    additional data `allow:<id>` and the key HKDF(ECDH secret, salt asking

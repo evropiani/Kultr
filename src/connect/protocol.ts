@@ -131,9 +131,9 @@ export interface Removed extends Base {
 export type GroupMessage = Hello | DeviceState | QueueMessage | Watch | Command | Done | MoveOn | Removed
 
 /**
- * "May I come in?", in two steps: first only `c`, which settles the key
+ * "May I come in?", in two steps: first only `q`, which settles the key
  * without showing it. Once a linked device has answered (`check`), again with
- * the key and what `c` was made from.
+ * the key and what `q` was made from.
  */
 export interface Ask extends Base {
   k: 'ask'
@@ -141,9 +141,9 @@ export interface Ask extends Base {
   name: string
   os: DeviceOs
   /** Absent from Kultr up to 1.18, which can't be let in any more. */
-  c?: string
+  q?: string
   pub?: string
-  /** The 16 random bytes in `c`. */
+  /** The 16 random bytes in `q`. */
   r?: string
   /** The `t` of the answer. */
   t?: number
@@ -152,7 +152,7 @@ export interface Ask extends Base {
 export interface Check extends Base {
   k: 'check'
   to: string
-  c: string
+  q: string
   t: number
   /** 32 bytes only the group's devices can work out. */
   a: string
@@ -160,14 +160,14 @@ export interface Check extends Base {
 export interface Allow extends Base {
   k: 'allow'
   to: string
-  c: string
+  q: string
   pub: string
   box: string
 }
 export interface Deny extends Base {
   k: 'deny'
   to: string
-  c: string
+  q: string
 }
 export type LinkMessage = Ask | Check | Allow | Deny
 
@@ -286,12 +286,12 @@ export function readMessage<T extends GroupMessage | LinkMessage>(value: unknown
       case 'hello':
         return has('id', 'name', 'os', 'pub')
       case 'ask':
-        // Without `c` it comes from an older Kultr; with `pub` it is the second step.
+        // Without `q` it comes from an older Kultr; with `pub` it is the second step.
         if (!has('id', 'name', 'os')) return false
-        if (message.c === undefined) return has('pub')
-        return isKey(message.c, 43) && (message.pub === undefined || (isText(message.pub) && isKey(message.r, 22) && counts('t')))
+        if (message.q === undefined) return has('pub')
+        return isKey(message.q, 43) && (message.pub === undefined || (isText(message.pub) && isKey(message.r, 22) && counts('t')))
       case 'check':
-        return has('to') && isKey(message.c, 43) && isKey(message.a, 43) && counts('t')
+        return has('to') && isKey(message.q, 43) && isKey(message.a, 43) && counts('t')
       case 'state':
         return has('p', 'repeat', 'src') && counts('i', 'total', 'pos', 'dur') && (message.song == null || isRef(message.song))
       case 'queue':
@@ -303,11 +303,11 @@ export function readMessage<T extends GroupMessage | LinkMessage>(value: unknown
       case 'moved':
         return has('to', 'pub', 'box')
       case 'allow':
-        return has('to', 'c', 'pub', 'box')
+        return has('to', 'q', 'pub', 'box')
       case 'removed':
         return has('to')
       case 'deny':
-        return has('to', 'c')
+        return has('to', 'q')
       case 'cmd':
         if (!has('to', 'do') || !counts('c')) return false
         switch (message.do) {
