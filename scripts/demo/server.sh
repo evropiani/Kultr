@@ -33,6 +33,8 @@ tar -xzf "$WORK/navidrome.tar.gz" -C "$WORK"
 cd "$WORK"
 ND_MUSICFOLDER="$MUSIC" ND_DATAFOLDER="$WORK/data" ND_PORT="$PORT" ND_ADDRESS=0.0.0.0 \
   ND_LOGLEVEL=info ND_ENABLEINSIGHTSCOLLECTOR=false ND_SCANNER_SCHEDULE=0 \
+  ND_ENABLEEXTERNALSERVICES=false ND_LASTFM_ENABLED=false ND_DEEZER_ENABLED=false \
+  ND_LISTENBRAINZ_ENABLED=false ND_SPOTIFY_ID= ND_SPOTIFY_SECRET= \
   nohup ./navidrome > "$WORK/navidrome.log" 2>&1 &
 for _ in $(seq 1 90); do
   curl -fs "http://127.0.0.1:$PORT/ping" > /dev/null && break

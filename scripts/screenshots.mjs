@@ -55,6 +55,7 @@ async function shot(page, name, prepare) {
   try {
     if (prepare) await prepare()
     await page.waitForTimeout(1200)
+    await dismissToasts(page)
     await page.screenshot({ path: join(out, `${name}.png`) })
     log(`ok ${name}`)
   } catch (error) {
@@ -75,25 +76,89 @@ async function openAlbum(page, title) {
   await page.waitForTimeout(800)
 }
 
+const button = (page, name) => page.getByRole('button', { name, exact: true }).first()
+
+async function dismissToasts(page) {
+  for (const close of await page.getByRole('button', { name: 'Dismiss', exact: true }).all()) {
+    await close.click().catch(() => {})
+  }
+}
+
+// InjeKt's analysis of every track, so stations and the planner have
+// something to pick from. Done when "Analyse missing" is back.
+async function analyse(page) {
+  try {
+    await go(page, '/sync')
+    await button(page, 'Analyse missing').click()
+    await page.waitForTimeout(3000)
+    await button(page, 'Analyse missing').waitFor({ timeout: 600_000 })
+    log('analysis done')
+  } catch (error) {
+    log(`analysis failed: ${String(error).split('\n')[0]}`)
+  }
+}
+
+// A crate filled by hand with two albums.
+async function makeCrate(page) {
+  try {
+    await openAlbum(page, 'Paper Suns')
+    await button(page, 'Crate').click()
+    await page.getByPlaceholder('New crate…').fill('Late night')
+    await button(page, 'Make').click()
+    await page.waitForTimeout(500)
+    await page.keyboard.press('Escape')
+    await openAlbum(page, 'Northern Glass')
+    await button(page, 'Crate').click()
+    await page.getByRole('dialog').getByText('Late night', { exact: true }).first().click()
+    await page.waitForTimeout(500)
+    await page.keyboard.press('Escape')
+  } catch (error) {
+    log(`crate failed: ${String(error).split('\n')[0]}`)
+  }
+}
+
 async function desktop(scheme) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: scheme })
   await quiet(context)
   const page = await context.newPage()
   await signIn(page)
-  const p = scheme === 'dark' ? 'dark-' : ''
 
-  await shot(page, `${p}home`, () => go(page, '/'))
-  await shot(page, `${p}albums`, () => go(page, '/albums'))
-  if (scheme === 'dark') return context.close()
+  if (scheme === 'dark') {
+    await openAlbum(page, 'Quartz').catch(() => {})
+    await button(page, 'Play').click().catch(() => {})
+    await page.waitForTimeout(3000)
+    await button(page, 'Pause').click().catch(() => {})
+    await shot(page, 'dark-home', () => go(page, '/'))
+    await shot(page, 'dark-albums', () => go(page, '/albums'))
+    return context.close()
+  }
 
+  await analyse(page)
+  await makeCrate(page)
+  // A station playing, then paused, so the player bar has a track in it.
+  await shot(page, 'stations', async () => {
+    await go(page, '/stations')
+    await button(page, 'Play Night Drive').click()
+    await page.waitForTimeout(4000)
+  })
+  await button(page, 'Pause').click().catch(() => log('no pause button'))
+  await shot(page, 'home', () => go(page, '/'))
+  await shot(page, 'albums', () => go(page, '/albums'))
   await shot(page, 'artists', () => go(page, '/artists'))
   await shot(page, 'songs', () => go(page, '/songs'))
   await shot(page, 'playlists', () => go(page, '/playlists'))
-  await shot(page, 'stations', () => go(page, '/stations'))
-  await shot(page, 'planner', () => go(page, '/planner'))
+  await shot(page, 'planner', async () => {
+    await go(page, '/planner')
+    await button(page, 'Plan the set').click()
+    await page.waitForTimeout(2500)
+  })
+  await shot(page, 'crate', async () => {
+    await go(page, '/crates')
+    await page.getByText('Late night', { exact: true }).first().click()
+    await page.waitForTimeout(800)
+  })
   await shot(page, 'studio', () => go(page, '/studio'))
   await shot(page, 'settings', () => go(page, '/settings'))
-  await shot(page, 'crates', () => go(page, '/crates'))
   await shot(page, 'home-settings', async () => {
     await go(page, '/')
     await page.getByRole('button', { name: 'Customise this page' }).first().click()
@@ -148,7 +213,12 @@ async function signedOut() {
   await shot(page, 'login', async () => {
     await page.goto(`${app}/login`)
     await page.locator('#server').fill('https://music.example.com')
+    await page.locator('#label').fill('Living room')
     await page.locator('#username').fill('demo')
+    await page.locator('#password').fill('demopass')
+    await page.waitForTimeout(2500)
+    await dismissToasts(page)
+    await page.mouse.click(5, 5)
   })
   await context.close()
 }

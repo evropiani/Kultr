@@ -185,10 +185,32 @@ def cover(colours, seed):
     return out.getvalue()
 
 
+def artist_picture(colours, seed):
+    """Soft rings growing out of a sun, in the colours of the artist's first album."""
+    sky, sun, _ = colours
+    size = 800
+    img = Image.new("RGB", (size, size), sky)
+    draw = ImageDraw.Draw(img)
+    rng = random.Random(1000 + seed)
+    cx, cy = rng.randint(340, 460), rng.randint(340, 460)
+    a, b = Image.new("RGB", (1, 1), sky).getpixel((0, 0)), Image.new("RGB", (1, 1), sun).getpixel((0, 0))
+    for r, mix in [(380, 0.25), (270, 0.5), (170, 0.75), (90, 1.0)]:
+        fill = tuple(round(x + (y - x) * mix) for x, y in zip(a, b))
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=fill)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
 def main(folder):
     for index, (artist, album, year, genre, colours, songs) in enumerate(ALBUMS):
         where = os.path.join(folder, artist, album)
         os.makedirs(where, exist_ok=True)
+        # Navidrome shows artist.jpg from the artist's folder.
+        picture = os.path.join(folder, artist, "artist.jpg")
+        if not os.path.exists(picture):
+            with open(picture, "wb") as f:
+                f.write(artist_picture(colours, index))
         art = cover(colours, index)
         with open(os.path.join(where, "cover.jpg"), "wb") as f:
             f.write(art)
@@ -196,7 +218,8 @@ def main(folder):
             seed = index * 100 + n
             seconds = random.Random(seed).randint(150, 290)
             path = os.path.join(where, f"{n:02d} {title}.mp3")
-            sf.write(path, track_audio(seed, genre, seconds), RATE, format="MP3", subtype="MPEG_LAYER_III")
+            sf.write(path, track_audio(seed, genre, seconds), RATE, format="MP3", subtype="MPEG_LAYER_III",
+                     compression_level=0.4, bitrate_mode="CONSTANT")  # 192 kbps
             tags = ID3()
             tags.add(TIT2(encoding=3, text=title))
             tags.add(TPE1(encoding=3, text=artist))
