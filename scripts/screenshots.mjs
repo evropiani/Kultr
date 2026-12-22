@@ -158,7 +158,10 @@ async function desktop(scheme) {
     await page.waitForTimeout(800)
   })
   await shot(page, 'studio', () => go(page, '/studio'))
-  await shot(page, 'settings', () => go(page, '/settings'))
+  await shot(page, 'settings', async () => {
+    await go(page, '/settings')
+    await page.getByText('Appearance', { exact: true }).first().click()
+  })
   await shot(page, 'home-settings', async () => {
     await go(page, '/')
     await page.getByRole('button', { name: 'Customise this page' }).first().click()
