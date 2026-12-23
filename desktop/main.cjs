@@ -26,6 +26,8 @@ const APP_DIR = path.join(__dirname, 'app')
 const RELEASES = 'https://api.github.com/repos/evropiani/Kultr/releases/latest'
 const RELEASE_PAGE = 'https://github.com/evropiani/Kultr/releases/latest'
 const TOKEN = crypto.randomBytes(24).toString('hex')
+/** Installed as a Flatpak: then Flatpak brings the updates, from evropiani.com. */
+const FLATPAK = process.platform === 'linux' && Boolean(process.env.FLATPAK_ID)
 
 let port = PORTS[0]
 let mainWindow = null
@@ -395,7 +397,8 @@ handleOwn('kultr:open-external', (_event, url) => {
 // --------------------------------------------------------------- updates --
 //
 // Once a day, ask GitHub for the newest release. Quietly does nothing when
-// offline; never downloads anything itself — it offers the release page.
+// offline; never downloads anything itself — it offers the release page. A
+// Flatpak is updated by the system, so there Kultr only looks when asked to.
 
 const newer = (a, b) => {
   const pa = String(a).replace(/^v/, '').split('.').map(Number)
@@ -421,7 +424,17 @@ async function checkForUpdate(manual = false) {
     const release = await response.json()
     const latest = String(release.tag_name ?? '').replace(/^v/, '')
     fs.writeFileSync(stamp, JSON.stringify({ checked: Date.now(), latest, skipped: state.skipped }))
-    if (latest && newer(latest, app.getVersion()) && (manual || state.skipped !== latest)) {
+    if (FLATPAK && latest && newer(latest, app.getVersion())) {
+      void dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        title: 'Kultr',
+        message: say(`Kultr ${latest} is available`, `Kultr ${latest} ist verfügbar`),
+        detail: say(
+          `You have ${app.getVersion()}. The new version comes with your system's updates: open your software app, or run “flatpak update” in a terminal. It can take a few hours to get there.`,
+          `Du hast ${app.getVersion()}. Die neue Version kommt mit den Updates deines Systems: Öffne deine Softwareverwaltung, oder führe „flatpak update“ in einem Terminal aus. Es kann ein paar Stunden dauern, bis sie dort ankommt.`,
+        ),
+      })
+    } else if (latest && newer(latest, app.getVersion()) && (manual || state.skipped !== latest)) {
       const { response: choice } = await dialog.showMessageBox(mainWindow, {
         type: 'info',
         title: 'Kultr',
@@ -562,7 +575,7 @@ app.whenReady().then(async () => {
   buildMenu()
   createWindow()
   // A moment after starting, so it never slows the first paint.
-  setTimeout(() => void checkForUpdate(false), 8000)
+  if (!FLATPAK) setTimeout(() => void checkForUpdate(false), 8000)
 })
 
 app.on('window-all-closed', () => {

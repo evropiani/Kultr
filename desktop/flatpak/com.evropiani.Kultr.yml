@@ -1,0 +1,53 @@
+# Kultr as a Flatpak. build.mjs copies this file, the packaged app and the
+# files next to it into release/flatpak/ and builds there.
+id: com.evropiani.Kultr
+default-branch: stable
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+# zypak, which lets Chromium's own sandbox work inside Flatpak's.
+base: org.electronjs.Electron2.BaseApp
+base-version: '26.08'
+command: kultr
+separate-locales: false
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  # The music folder, to play from and to save edited songs in. Any other
+  # folder opens once it is picked in the folder dialog; nothing else of the
+  # home folder is visible to Kultr.
+  - --filesystem=xdg-music
+  # The media keys and the player controls of the desktop.
+  - --own-name=org.mpris.MediaPlayer2.chromium.*
+  # Where the song editor's server password is encrypted with.
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.kwalletd5
+  - --talk-name=org.kde.kwalletd6
+  # The pointer in its right size on Wayland.
+  - --env=XCURSOR_PATH=/run/host/user-share/icons:/run/host/share/icons
+
+modules:
+  - name: kultr
+    buildsystem: simple
+    build-options:
+      # Electron comes stripped.
+      strip: false
+      no-debuginfo: true
+    build-commands:
+      - mkdir -p /app/lib
+      - cp -a app /app/lib/kultr
+      # Only for systems without user namespaces; zypak does its work here.
+      - rm -f /app/lib/kultr/chrome-sandbox
+      - install -Dm755 kultr /app/bin/kultr
+      - install -Dm644 com.evropiani.Kultr.desktop /app/share/applications/com.evropiani.Kultr.desktop
+      - install -Dm644 com.evropiani.Kultr.metainfo.xml /app/share/metainfo/com.evropiani.Kultr.metainfo.xml
+      - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/com.evropiani.Kultr.png
+      - install -Dm644 LICENSE /app/share/licenses/com.evropiani.Kultr/LICENSE
+    sources:
+      - type: dir
+        path: source

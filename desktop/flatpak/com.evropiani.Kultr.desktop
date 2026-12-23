@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Kultr
+GenericName=Music Player
+GenericName[de]=Musikplayer
+Comment=Music player for Navidrome or the music on your computer
+Comment[de]=Musikplayer für Navidrome oder die Musik auf deinem Computer
+Exec=kultr
+Icon=com.evropiani.Kultr
+Categories=AudioVideo;Audio;Player;
+Keywords=navidrome;subsonic;music;musik;
+StartupNotify=true
+StartupWMClass=com.evropiani.Kultr

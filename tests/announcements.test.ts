@@ -66,9 +66,8 @@ const list = [
 assert('only b is left', JSON.stringify(waitingAnnouncements(list, new Set(['a']), 'Kultr', 'web', '1.16.0').map((a) => a.id)) === '["b"]')
 
 async function loading() {
-  console.log('\n== evropiani.com first, kultr.cc when it can\'t answer ==')
-  assert('evropiani.com is asked first', ANNOUNCEMENTS_URLS[0] === 'https://evropiani.com/announcements.json')
-  assert('kultr.cc is the fallback', ANNOUNCEMENTS_URLS[1] === 'https://kultr.cc/announcements.json')
+  console.log('\n== Where they are read ==')
+  assert('evropiani.com, and nowhere else', ANNOUNCEMENTS_URLS.join() === 'https://evropiani.com/announcements.json')
   const good = JSON.stringify({ announcements: [{ id: 'one', title: 'One' }] })
   const answers: Record<string, () => { ok: boolean; text: () => Promise<string> }> = {
     up: () => ({ ok: true, text: async () => good }),

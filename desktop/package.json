@@ -12,6 +12,7 @@
     "prepare-app": "node scripts/prepare.mjs",
     "start": "npm run prepare-app && electron .",
     "dist:linux": "npm run prepare-app && electron-builder --linux AppImage deb --publish never",
+    "dist:flatpak": "npm run prepare-app && electron-builder --linux dir --publish never -c.directories.output=release/flatpak -c.extraMetadata.desktopName=com.evropiani.Kultr.desktop && node flatpak/build.mjs",
     "dist:win": "npm run prepare-app && electron-builder --win nsis portable --publish never"
   },
   "devDependencies": {
@@ -107,7 +108,7 @@
     "deb": {
       "artifactName": "kultr_${version}_amd64.${ext}",
       "packageCategory": "sound",
-      "maintainer": "evropiani <noreply@kultr.cc>"
+      "maintainer": "evropiani <evropiani@users.noreply.github.com>"
     },
     "publish": [
       {

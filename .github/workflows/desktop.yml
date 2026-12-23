@@ -1,9 +1,14 @@
 name: Desktop
 
-# Builds Kultr for Windows (installer and portable) and Linux (AppImage and
-# .deb) from the same web app, and on main publishes them as the release for
-# the current version (v<version> from package.json). A version that is out
+# Builds Kultr for Windows (installer and portable) and Linux (AppImage, .deb
+# and Flatpak) from the same web app, and on main publishes them as the release
+# for the current version (v<version> from package.json). A version that is out
 # stays as it is: later pushes to main with the same version only build.
+#
+# The Flatpak is signed on the way out, with the key in the secret
+# KULTR_FLATPAK_KEY. The release's flatpak-repository.tar is what the Website
+# repository puts online at evropiani.com/flatpak/, where Flatpak looks for
+# updates.
 
 on:
   push:
@@ -69,9 +74,53 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
+  flatpak:
+    name: Build (Flatpak)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Install the Flatpak tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak flatpak-builder ostree xvfb dbus-x11
+          # Ubuntu only lets programs it knows open a sandbox.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Build the web app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:only
+
+      - name: Build the Flatpak
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run dist:flatpak
+          tar -C release/flatpak -cf release/flatpak-unsigned.tar repo
+
+      - name: Install, start and update it
+        working-directory: desktop
+        run: xvfb-run -a dbus-run-session -- node flatpak/check.mjs
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: flatpak-unsigned
+          path: desktop/release/flatpak-unsigned.tar
+          if-no-files-found: error
+
   publish:
     name: Publish release
-    needs: build
+    needs: [build, flatpak]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Only this job may touch the releases; what builds the app may not.
@@ -82,8 +131,25 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          pattern: kultr-*
           path: out
           merge-multiple: true
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: flatpak-unsigned
+
+      - name: Sign the Flatpak
+        env:
+          KULTR_FLATPAK_KEY: ${{ secrets.KULTR_FLATPAK_KEY }}
+          KULTR_FLATPAK_FINGERPRINT: 2EE2845D9D134B04AC7D46D3E78B19C195BECE95
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak ostree
+          tar -xf flatpak-unsigned.tar
+          desktop/flatpak/publish.sh repo flatpak https://evropiani.com/flatpak
+          tar -cf out/flatpak-repository.tar flatpak
+          mv Kultr-*.flatpak out/
 
       - name: Publish to the release for this version
         env:
@@ -113,6 +179,7 @@ jobs:
             echo
             echo "- **Windows:** \`Kultr-Setup-${VERSION}.exe\` installs Kultr (Start menu and desktop shortcut). \`Kultr-${VERSION}-portable.exe\` runs without installing. Windows may warn that the app is unrecognised: choose **More info → Run anyway**."
             echo "- **Linux:** \`Kultr-${VERSION}-x86_64.AppImage\` runs anywhere (\`chmod +x\` it first); \`kultr_${VERSION}_amd64.deb\` installs on Debian, Ubuntu and Mint (\`sudo apt install ./kultr_${VERSION}_amd64.deb\`)."
+            echo "- **Linux, with updates by itself:** the Flatpak, from https://evropiani.com/Kultr/#download or with \`flatpak install https://evropiani.com/flatpak/Kultr.flatpakref\`. \`Kultr-${VERSION}-x86_64.flatpak\` is the same as one file. (\`flatpak-repository.tar\` is only what evropiani.com hands out; you don't need it.)"
             echo
             echo "Everything is inside: Kultr opens and plays the music on your computer with no internet connection, and connects to Navidrome when you want it to. Full guide: https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/INSTALL.md#desktop-app-windows-and-linux"
             echo

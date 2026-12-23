@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What the software apps show. build.mjs fills in the release. -->
+<component type="desktop-application">
+  <id>com.evropiani.Kultr</id>
+  <name>Kultr</name>
+  <summary>Music player for Navidrome or your own files</summary>
+  <summary xml:lang="de">Musikplayer für Navidrome oder deine eigenen Dateien</summary>
+  <developer id="com.evropiani">
+    <name>evropiani</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <description>
+    <p>Kultr plays the music on your Navidrome server, or the music on your computer without any server. Everything is inside the app: it opens and plays your own files with no internet connection.</p>
+    <p xml:lang="de">Kultr spielt die Musik auf deinem Navidrome-Server, oder die Musik auf deinem Computer ganz ohne Server. Alles steckt in der App: Sie öffnet sich und spielt deine eigenen Dateien ohne Internetverbindung.</p>
+    <ul>
+      <li>InjeKt mixes one song into the next like a DJ</li>
+      <li xml:lang="de">InjeKt mischt einen Song in den nächsten wie ein DJ</li>
+      <li>Trims and cuts songs, and edits their tags and covers</li>
+      <li xml:lang="de">Kürzt und schneidet Songs, und bearbeitet ihre Tags und Cover</li>
+      <li>Hands the music over to your phone, or plays what the phone was playing</li>
+      <li xml:lang="de">Gibt die Musik an dein Handy weiter, oder spielt weiter, was dort lief</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.evropiani.Kultr.desktop</launchable>
+  <url type="homepage">https://evropiani.com/Kultr/</url>
+  <url type="bugtracker">https://github.com/evropiani/Kultr/issues</url>
+  <url type="vcs-browser">https://github.com/evropiani/Kultr</url>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Player</category>
+  </categories>
+  <branding>
+    <color type="primary" scheme_preference="light">#f6f0e5</color>
+    <color type="primary" scheme_preference="dark">#2b2724</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Home</caption>
+      <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Albums</caption>
+      <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/albums.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>InjeKt</caption>
+      <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/injekt.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="@VERSION@" date="@DATE@">
+      <url type="details">https://github.com/evropiani/Kultr/releases/tag/v@VERSION@</url>
+    </release>
+  </releases>
+</component>

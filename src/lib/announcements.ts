@@ -1,16 +1,13 @@
 /**
  * Announcements from evropiani.com/announcements.json: news for the people
  * using the K apps (a new app, an update worth getting) that reaches them
- * without an update. The format is described in ANNOUNCEMENTS.md in the
- * Kultr_Website repository; every K app reads it the same way.
+ * without an update. The file is site/announcements.json in the Website
+ * repository, checked by scripts/check.mjs there; every K app reads it the
+ * same way.
  */
 
-/**
- * Where the file is read, in order: evropiani.com, and kultr.cc when that
- * can't answer. Both hold the same file with the same ids, so nothing shows
- * twice.
- */
-export const ANNOUNCEMENTS_URLS = ['https://evropiani.com/announcements.json', 'https://kultr.cc/announcements.json']
+/** Where the file is read. */
+export const ANNOUNCEMENTS_URLS = ['https://evropiani.com/announcements.json']
 
 /** The little of a fetch answer that `loadAnnouncements` needs. */
 export interface FileAnswer {

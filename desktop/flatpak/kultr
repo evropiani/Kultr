@@ -1,0 +1,5 @@
+#!/bin/sh
+# Every Kultr that is started finds the one already open through its
+# temporary folder, and Flatpak gives each its own /tmp. This one they share.
+export TMPDIR="$XDG_RUNTIME_DIR/app/$FLATPAK_ID"
+exec zypak-wrapper /app/lib/kultr/kultr "$@"
