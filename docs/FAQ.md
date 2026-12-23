@@ -22,7 +22,9 @@ browser.
 
 Yes, for Windows (an installer, or a portable `.exe` that runs from a USB
 stick) and Linux (AppImage and `.deb`), on the
-[releases page](https://github.com/evropiani/Kultr/releases/latest). It is the
+[releases page](https://github.com/evropiani/Kultr/releases/latest), and for
+Linux also as a Flatpak from [evropiani.com](https://evropiani.com/Kultr/#download),
+which updates with your other apps. It is not on Flathub. It is the
 same app with everything inside it, so it opens with no internet connection,
 reads music folders straight from disk without browser prompts, and connects
 to Navidrome whenever you sign in to one. [INSTALL.md](INSTALL.md#desktop-app-windows-and-linux)

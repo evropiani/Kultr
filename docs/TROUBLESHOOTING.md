@@ -264,6 +264,16 @@ Make it executable (`chmod +x Kultr-*.AppImage`). If it complains about FUSE,
 install `libfuse2` (`sudo apt install libfuse2` on Ubuntu 22.04 and later), or
 run it with `--appimage-extract-and-run`. The `.deb` needs neither.
 
+### The Flatpak does not see my music
+
+It may read your music folder (the one your system calls Music), and every
+other folder you pick in Kultr's folder dialog. If a folder still can't be
+read, a network drive for example, allow it by hand and pick it again:
+
+```bash
+flatpak override --user --filesystem=/path/to/music com.evropiani.Kultr
+```
+
 ### "Kultr could not start: No free port for Kultr"
 
 The app serves itself on `127.0.0.1`, ports 41814 to 41817, and all four were
@@ -281,7 +291,8 @@ Navidrome is the usual cause.
 ### Where does it keep its data?
 
 In the app's profile folder: `%APPDATA%\Kultr` on Windows, `~/.config/Kultr`
-on Linux. Deleting that folder starts it afresh; your music files are never
+on Linux, `~/.var/app/com.evropiani.Kultr` for the Flatpak. Deleting that
+folder starts it afresh; your music files are never
 touched.
 
 ---

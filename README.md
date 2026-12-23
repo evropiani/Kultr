@@ -119,7 +119,9 @@ offline.
 **Windows and Linux app:** download it from the
 [latest release](https://github.com/evropiani/Kultr/releases/latest) —
 `Kultr-Setup-<version>.exe` (or the portable `.exe`) for Windows, the
-`.AppImage` or `.deb` for Linux. Everything is inside: it opens with no
+`.AppImage` or `.deb` for Linux. Or on Linux, as a Flatpak that updates with
+your other apps: `flatpak install https://evropiani.com/flatpak/Kultr.flatpakref`.
+Everything is inside: it opens with no
 internet connection, plays the music on your computer without a server, and
 connects to Navidrome when you sign in. Step by step, including the Windows
 *Run anyway* prompt: [docs/INSTALL.md](docs/INSTALL.md#desktop-app-windows-and-linux).

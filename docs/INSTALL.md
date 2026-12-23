@@ -53,6 +53,22 @@ Rather not install anything? **`Kultr-<version>-portable.exe`** runs as it is
 
 ### Linux
 
+**Flatpak** (any distribution, updates by itself):
+
+```bash
+flatpak install https://evropiani.com/flatpak/Kultr.flatpakref
+```
+
+Or download [`Kultr.flatpakref`](https://evropiani.com/flatpak/Kultr.flatpakref)
+and open it with your software app. New versions then come with the rest of
+your updates. If your system has no Flatpak yet, [set it up](https://flatpak.org/setup/)
+first. Kultr comes from evropiani.com, not from Flathub; only the runtime it
+needs does.
+
+It sees your music folder, and any other folder once you pick it in Kultr.
+Kultr's data is separate from an AppImage or `.deb` you used before: to take
+your settings along, export them there and import them here (Settings).
+
 **AppImage** (any distribution):
 
 ```bash
@@ -90,11 +106,15 @@ Kultr checks GitHub once a day and offers the new version when there is one
 if the menu is hidden). Install it over the old one; your library, folders and
 settings stay.
 
+The Flatpak is updated by your system instead: in your software app, or with
+`flatpak update`. A new version can take a few hours to get there.
+
 ### Where it keeps things
 
 Your settings, library and the list of music folders live in your user
-profile: `%APPDATA%\Kultr` on Windows, `~/.config/Kultr` on Linux. Your music
-is never changed or copied.
+profile: `%APPDATA%\Kultr` on Windows, `~/.config/Kultr` on Linux
+(`~/.var/app/com.evropiani.Kultr` for the Flatpak). Your music is never
+changed or copied.
 
 ---
 
@@ -572,7 +592,8 @@ sudo systemctl restart kultr    # if you set up the service
 
 **Desktop app:** download the new version from the
 [latest release](https://github.com/evropiani/Kultr/releases/latest) and
-install it over the old one (Kultr offers this itself once a day).
+install it over the old one (Kultr offers this itself once a day). The Flatpak
+updates with `flatpak update`, or in your software app.
 
 After updating, Kultr may offer to reload for a new version. Your library
 mirror, settings and offline tracks survive updates.
@@ -596,8 +617,9 @@ sudo rm -rf /opt/kultr
 ```
 
 **Desktop app:** on Windows, *Settings → Apps → Kultr → Uninstall* (the
-portable version is just the one file). On Linux, delete the AppImage, or
-`sudo apt remove kultr`. Your settings and library stay in `%APPDATA%\Kultr`
+portable version is just the one file). On Linux, delete the AppImage,
+`sudo apt remove kultr`, or `flatpak uninstall com.evropiani.Kultr` (add
+`--delete-data` to delete its settings and library too). Your settings and library stay in `%APPDATA%\Kultr`
 or `~/.config/Kultr` until you delete that folder too.
 
 Kultr also stores data **in your browser**. To clear it, open Kultr and use

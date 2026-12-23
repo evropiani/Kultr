@@ -26,7 +26,7 @@ const work = mkdtempSync(join(tmpdir(), 'kultr-flatpak-'))
 const site = join(work, 'site')
 const { version } = JSON.parse(readFileSync(join(here, '..', '..', 'package.json'), 'utf8'))
 
-const run = (command, args, options = {}) => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], ...options }).trim()
+const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let failures = 0
 function assert(name, cond, detail = '') {
@@ -41,7 +41,7 @@ mkdirSync(keys, { mode: 0o700 })
 const gpg = (...args) => run('gpg', ['--homedir', keys, '--batch', '--quiet', '--pinentry-mode', 'loopback', '--passphrase', '', ...args])
 gpg('--quick-generate-key', 'Kultr check', 'rsa3072', 'sign', '1d')
 const fingerprint = /^fpr:+([0-9A-F]+):/m.exec(gpg('--with-colons', '--list-secret-keys'))[1]
-const secret = run('gpg', ['--homedir', keys, '--batch', '--export-secret-keys', fingerprint], { encoding: 'buffer', stdio: ['ignore', 'pipe', 'inherit'] }).toString('base64')
+const secret = execFileSync('gpg', ['--homedir', keys, '--batch', '--export-secret-keys', fingerprint]).toString('base64')
 
 const server = createServer((req, res) => {
   const file = join(site, decodeURIComponent(new URL(req.url, 'http://x').pathname))

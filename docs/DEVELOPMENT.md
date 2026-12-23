@@ -188,10 +188,18 @@ npm install
 npm start                   # copies dist/ in and opens the app
 npm run dist:linux          # AppImage and .deb into desktop/release/
 npm run dist:win            # installer and portable .exe (on Windows)
+npm run dist:flatpak        # needs flatpak and flatpak-builder, and gets the runtime from Flathub
 ```
 
-`.github/workflows/desktop.yml` builds both on every push and, on `main`,
+`.github/workflows/desktop.yml` builds them on every push and, on `main`,
 attaches them to the release for the version in `package.json`.
+
+The Flatpak (`desktop/flatpak/`) is `com.evropiani.Kultr`. `build.mjs` packs the
+app into an unsigned repository, `check.mjs` installs, starts and updates it on
+GitHub's machine, and `publish.sh` signs it with the secret
+`KULTR_FLATPAK_KEY` when a release goes out. The Website repository puts the
+signed repository online at `evropiani.com/flatpak/`. An installed Kultr only
+takes updates signed with that key, so it can't be replaced by another one.
 
 ---
 
