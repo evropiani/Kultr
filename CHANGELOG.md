@@ -7,7 +7,7 @@ only fixed.
 
 ---
 
-## 1.19.0 — 2026-12-22
+## 1.19.0 — 2026-12-23
 
 ### 2026-12-22 23:30 — Downloads your server no longer has, and a big round of fixes
 
