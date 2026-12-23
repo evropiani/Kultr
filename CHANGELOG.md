@@ -7,6 +7,22 @@ only fixed.
 
 ---
 
+## 1.20.0 — 2026-12-23
+
+### 2026-12-23 17:30 — Kultr as a Flatpak
+
+- **Linux: Kultr is also a Flatpak now,** from evropiani.com. Install it once
+  and new versions come with the rest of your system's updates. The button is
+  on https://evropiani.com/Kultr/#download, or run
+  `flatpak install https://evropiani.com/flatpak/Kultr.flatpakref`. The
+  AppImage and the `.deb` stay as they are.
+- The Flatpak sees your music folder and the folders you pick, not the rest
+  of your files. It starts with settings of its own: to take yours along,
+  export them in the Kultr you have (Settings) and import them there.
+- **The web version moved to https://evropiani.com/KultrWeb/.** The old
+  address, web.kultr.cc, is offline.
+- Announcements come from evropiani.com only.
+
 ## 1.19.0 — 2026-12-23
 
 ### 2026-12-22 23:30 — Downloads your server no longer has, and a big round of fixes

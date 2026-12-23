@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Signs the repository build.mjs made and lays out what evropiani.com serves
 # under /flatpak/: the repository, Kultr.flatpakref (installs Kultr and keeps
-# it up to date) and its icon. Next to it, Kultr as one .flatpak file, which
-# gets its updates from the same place.
+# it up to date) and its icon. With a fourth argument, also Kultr as one
+# .flatpak file, which gets its updates from the same place.
 #
-#   publish.sh <repo> <out folder> <address of that folder>
+#   publish.sh <repo> <out folder> <address of that folder> [<.flatpak file>]
 #
 # KULTR_FLATPAK_KEY          the signing key: `gpg --export-secret-keys`, base64
 # KULTR_FLATPAK_FINGERPRINT  the fingerprint it must have. Every installed
@@ -14,6 +14,7 @@ set -euo pipefail
 SOURCE=$1
 OUT=$2
 ADDRESS=${3%/}
+BUNDLE=${4:-}
 ID=com.evropiani.Kultr
 REF="app/$ID/x86_64/stable"
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -58,8 +59,12 @@ GPGKey=$(base64 --wrap=0 < "$KEYS/public.gpg")
 REF_FILE
 echo "$VERSION" > "$OUT/version.txt"
 
-flatpak build-bundle --repo-url="$ADDRESS/repo/" \
-  --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-  --gpg-keys="$KEYS/public.gpg" \
-  "$OUT/repo" "Kultr-$VERSION-x86_64.flatpak" "$ID" stable
-du -sh "$OUT" "Kultr-$VERSION-x86_64.flatpak"
+du -sh "$OUT"
+
+if [ -n "$BUNDLE" ]; then
+  # Packing it takes a minute or two.
+  flatpak build-bundle --repo-url="$ADDRESS/repo/" \
+    --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+    --gpg-keys="$KEYS/public.gpg" "$OUT/repo" "$BUNDLE" "$ID" stable
+  du -sh "$BUNDLE"
+fi

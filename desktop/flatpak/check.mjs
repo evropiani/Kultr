@@ -71,7 +71,10 @@ const publish = (repo) =>
 const music = join(homedir(), 'Music')
 const elsewhere = join(homedir(), 'kultr-check-elsewhere')
 const config = join(homedir(), '.var', 'app', ID, 'config', 'Kultr')
-for (const folder of [music, elsewhere, config]) mkdirSync(folder, { recursive: true })
+for (const folder of [music, elsewhere, config, join(homedir(), '.config')]) mkdirSync(folder, { recursive: true })
+// A desktop writes down which folder is the music folder; Flatpak reads it there.
+const folders = join(homedir(), '.config', 'user-dirs.dirs')
+if (!existsSync(folders)) writeFileSync(folders, 'XDG_MUSIC_DIR="$HOME/Music"\n')
 writeFileSync(join(music, 'kultr-check.mp3'), 'one')
 writeFileSync(join(elsewhere, 'kultr-check.mp3'), 'two')
 writeFileSync(join(config, 'music-folders.json'), JSON.stringify([music, elsewhere]))

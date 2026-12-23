@@ -147,9 +147,9 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q flatpak ostree
           tar -xf flatpak-unsigned.tar
-          desktop/flatpak/publish.sh repo flatpak https://evropiani.com/flatpak
+          VERSION=$(node -p "require('./package.json').version")
+          desktop/flatpak/publish.sh repo flatpak https://evropiani.com/flatpak "out/Kultr-${VERSION}-x86_64.flatpak"
           tar -cf out/flatpak-repository.tar flatpak
-          mv Kultr-*.flatpak out/
 
       - name: Publish to the release for this version
         env:
