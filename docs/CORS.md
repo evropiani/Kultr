@@ -18,8 +18,8 @@ server sends a header saying it is fine. That rule is **CORS**.
 **Navidrome sends that header out of the box.** Every Subsonic API response,
 the audio included, comes with `Access-Control-Allow-Origin: *` — it has done
 so since at least version 0.40 (2021), and still does in 0.64. So the hosted
-app at <https://web.kultr.cc>, or an address typed into the login screen,
-normally just works with Navidrome as it is, equaliser and bass swap included.
+app at <https://evropiani.com/KultrWeb/>, or an address typed into the login
+screen, normally just works with Navidrome as it is, equaliser and bass swap included.
 
 When it does not, it is almost always one of these:
 
@@ -61,9 +61,9 @@ above, in order:
 Navidrome's `*` lets any web page talk to your server — although only with a
 username and password that page would have to know. If you would rather allow
 just one origin, **replace** Navidrome's header in your proxy instead of adding
-another. The origin is the page's address with no path: `https://web.kultr.cc`.
-(It used to be `https://evropiani.github.io`; if you allowed that before, it no
-longer matches.)
+another. The origin is the page's address with no path: `https://evropiani.com`.
+(It used to be `https://web.kultr.cc`, and `https://evropiani.github.io` before
+that; if you allowed one of those, it no longer matches.)
 
 <details>
 <summary>Caddy</summary>
@@ -72,7 +72,7 @@ longer matches.)
 music.example.com {
 	reverse_proxy navidrome:4533 {
 		# Replaces Navidrome's own header rather than adding a second one.
-		header_down Access-Control-Allow-Origin "https://web.kultr.cc"
+		header_down Access-Control-Allow-Origin "https://evropiani.com"
 	}
 }
 ```
@@ -87,7 +87,7 @@ location /rest/ {
     proxy_set_header Host $host;
     # Drop Navidrome's header, then send exactly one of our own.
     proxy_hide_header Access-Control-Allow-Origin;
-    add_header Access-Control-Allow-Origin "https://web.kultr.cc" always;
+    add_header Access-Control-Allow-Origin "https://evropiani.com" always;
 }
 ```
 </details>
@@ -209,7 +209,7 @@ request.
 A useful check from any terminal:
 
 ```bash
-curl -s -D - -o /dev/null -H "Origin: https://web.kultr.cc" \
+curl -s -D - -o /dev/null -H "Origin: https://evropiani.com" \
   "https://YOUR-SERVER/rest/ping?u=x&p=x&v=1.16.1&c=Kultr&f=json"
 ```
 

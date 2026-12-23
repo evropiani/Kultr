@@ -2,9 +2,9 @@
 
 The quickest ways need no installing at all:
 
-- **The web version** at **https://web.kultr.cc/** — open it, sign in to your
-  Navidrome, or choose a folder of music on your computer. In Chrome or Edge,
-  **Install** in the address bar puts it in the Start menu or app launcher
+- **The web version** at **https://evropiani.com/KultrWeb/** — open it, sign in
+  to your Navidrome, or choose a folder of music on your computer. In Chrome or
+  Edge, **Install** in the address bar puts it in the Start menu or app launcher
   like any other app, and it keeps working offline.
 - **The desktop app** for Windows and Linux — [below](#desktop-app-windows-and-linux).
   Everything is inside the download: it plays the music on your computer with

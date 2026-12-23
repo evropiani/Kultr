@@ -10,7 +10,7 @@ Mirrors your whole library locally, crossfades properly, and mixes tracks like a
 
 *Vibecoded with [Claude Code](https://claude.ai/code).*
 
-[Open the web version](https://web.kultr.cc/) · [Windows & Linux app](https://github.com/evropiani/Kultr/releases/latest) · [Android app](https://github.com/evropiani/Kultr_Android) · [iOS app](https://github.com/evropiani/Kultr_iOS) · [Install](#install) · [InjeKt](#injekt) · [Changelog](CHANGELOG.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+[Open the web version](https://evropiani.com/KultrWeb/) · [Windows & Linux app](https://github.com/evropiani/Kultr/releases/latest) · [Android app](https://github.com/evropiani/Kultr_Android) · [iOS app](https://github.com/evropiani/Kultr_iOS) · [Install](#install) · [InjeKt](#injekt) · [Changelog](CHANGELOG.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 Questions or ideas? Find me on Discord: [@evropiani](https://discord.com/users/319246364246540288)
 
@@ -112,8 +112,9 @@ Press <kbd>/</kbd> to jump to it.
 
 ## Install
 
-**Nothing to install:** open **https://web.kultr.cc/**. In Chrome or Edge,
-**Install** in the address bar makes it an app of its own that works offline.
+**Nothing to install:** open **https://evropiani.com/KultrWeb/**. In Chrome
+or Edge, **Install** in the address bar makes it an app of its own that works
+offline.
 
 **Windows and Linux app:** download it from the
 [latest release](https://github.com/evropiani/Kultr/releases/latest) —
@@ -281,8 +282,8 @@ one address, so leave the field blank and the app talks to the address it was
 loaded from.
 
 Typing an address instead — or using the hosted app at
-[web.kultr.cc](https://web.kultr.cc/) — makes the browser talk to your server
-directly, across addresses. A browser only allows that when the server says it
+[evropiani.com/KultrWeb](https://evropiani.com/KultrWeb/) — makes the browser
+talk to your server directly, across addresses. A browser only allows that when the server says it
 may (the rule is called CORS), and **Navidrome says so out of the box**: it has
 sent the header on every API and audio response for years. So a plain
 Navidrome works either way, the equaliser and InjeKt's bass swap included.
@@ -474,8 +475,8 @@ don't.
   (**Settings → Song editing → Originals on this computer**), and can be put
   back from there.
 - **Not in the browser.** A web page can't open an SFTP connection, and a
-  seedbox's WebDAV doesn't accept uploads from one, so web.kultr.cc doesn't
-  have the editor.
+  seedbox's WebDAV doesn't accept uploads from one, so the web version
+  doesn't have the editor.
 
 The file login is kept by the desktop app, with the password encrypted by the
 system where it can be (otherwise only until Kultr closes), and is never part

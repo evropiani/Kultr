@@ -1,8 +1,13 @@
 name: Deploy to GitHub Pages
 
-# Publishes the web version at https://web.kultr.cc/, so Kultr runs
-# without installing anything. It is just the client — it holds
-# no music and no credentials; visitors point it at their own Navidrome.
+# Publishes a fork's own copy of the web version on its GitHub Pages
+# (docs/INSTALL.md, "Publishing your own copy on GitHub Pages"). It is just the
+# client — it holds no music and no credentials; visitors point it at their own
+# Navidrome.
+#
+# It does nothing in evropiani/Kultr itself: the web version at
+# https://evropiani.com/KultrWeb/ is built from this repository's main branch
+# by the evropiani website.
 
 on:
   push:
@@ -24,6 +29,7 @@ concurrency:
 jobs:
   build:
     name: Build
+    if: github.repository != 'evropiani/Kultr'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

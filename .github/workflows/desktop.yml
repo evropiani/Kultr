@@ -107,7 +107,7 @@ jobs:
           fi
           NOTES=$(mktemp)
           {
-            echo "Kultr ${VERSION} — the web version is at https://web.kultr.cc/, and these are the desktop apps."
+            echo "Kultr ${VERSION} — the web version is at https://evropiani.com/KultrWeb/, and these are the desktop apps."
             echo
             echo "## Install"
             echo

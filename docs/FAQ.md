@@ -37,11 +37,11 @@ The German uses the same words as Kultr for iOS and Android, and the command
 bar understands German too: “spiele Nachtfahrt”, “schlaf in 30 Minuten”,
 “öffne Einstellungen”. The release notes stay in English.
 
-### Do I have to install it? What is web.kultr.cc?
+### Do I have to install it? What is evropiani.com/KultrWeb?
 
-The web version at <https://web.kultr.cc/> is the same app, served from
-GitHub Pages. It has no backend, stores no data on any server, and connects to
-whatever Navidrome you point it at. Use it as it is, or as a way to see the
+The web version at <https://evropiani.com/KultrWeb/> is the same app, served
+from GitHub Pages. It has no backend, stores no data on any server, and
+connects to whatever Navidrome you point it at. Use it as it is, or as a way to see the
 thing before committing to an install.
 
 Two caveats: your server has to be reachable over HTTPS, because an HTTPS page
