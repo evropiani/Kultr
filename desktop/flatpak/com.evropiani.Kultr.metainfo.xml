@@ -11,19 +11,36 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>Apache-2.0</project_license>
   <description>
-    <p>Kultr plays the music on your Navidrome server, or the music on your computer without any server. Everything is inside the app: it opens and plays your own files with no internet connection.</p>
-    <p xml:lang="de">Kultr spielt die Musik auf deinem Navidrome-Server, oder die Musik auf deinem Computer ganz ohne Server. Alles steckt in der App: Sie öffnet sich und spielt deine eigenen Dateien ohne Internetverbindung.</p>
+    <p>Kultr plays the music on your Navidrome server, or the music on your computer without any server. Your whole library is kept on the device, so browsing and search are instant, and everything is inside the app: it opens and plays your own files with no internet connection.</p>
+    <p xml:lang="de">Kultr spielt die Musik auf deinem Navidrome-Server, oder die Musik auf deinem Computer ganz ohne Server. Deine ganze Mediathek liegt auf dem Gerät, darum gehen Stöbern und Suchen sofort, und alles steckt in der App: Sie öffnet sich und spielt deine eigenen Dateien ohne Internetverbindung.</p>
+    <p>What it can do:</p>
+    <p xml:lang="de">Was es kann:</p>
     <ul>
-      <li>InjeKt mixes one song into the next like a DJ</li>
-      <li xml:lang="de">InjeKt mischt einen Song in den nächsten wie ein DJ</li>
+      <li>InjeKt mixes one song into the next like a DJ: on the beat, with the basslines swapped</li>
+      <li xml:lang="de">InjeKt mischt einen Song in den nächsten wie ein DJ: auf den Takt, mit getauschten Bässen</li>
+      <li>Crossfades and gapless albums, if you like it simpler</li>
+      <li xml:lang="de">Überblendungen und lückenlose Alben, wenn du es einfacher magst</li>
+      <li>Stations play endless mixes from your own library, and Karousel keeps going when the queue ends</li>
+      <li xml:lang="de">Stationen spielen endlose Mixe aus deiner eigenen Mediathek, und Karousel macht weiter, wenn die Warteliste endet</li>
+      <li>The energy planner builds a set from a line you draw</li>
+      <li xml:lang="de">Der Energieplaner baut ein Set aus einer Linie, die du zeichnest</li>
       <li>Trims and cuts songs, and edits their tags and covers</li>
       <li xml:lang="de">Kürzt und schneidet Songs, und bearbeitet ihre Tags und Cover</li>
       <li>Hands the music over to your phone, or plays what the phone was playing</li>
       <li xml:lang="de">Gibt die Musik an dein Handy weiter, oder spielt weiter, was dort lief</li>
+      <li>Downloads to listen offline, and a look you can change down to the corners</li>
+      <li xml:lang="de">Downloads zum Hören ohne Internet, und ein Aussehen, das du bis zu den Ecken ändern kannst</li>
     </ul>
+    <p>Questions or ideas? Write to @evropiani on Discord; the link is on this page.</p>
+    <p xml:lang="de">Fragen oder Ideen? Schreib @evropiani auf Discord; der Link steht auf dieser Seite.</p>
   </description>
   <launchable type="desktop-id">com.evropiani.Kultr.desktop</launchable>
   <url type="homepage">https://evropiani.com/Kultr/</url>
+  <!-- evropiani on Discord. GNOME Software shows "contact", KDE's Discover only
+       "contribute", so it is under both. -->
+  <url type="contact">https://discord.com/users/319246364246540288</url>
+  <url type="contribute">https://discord.com/users/319246364246540288</url>
+  <url type="help">https://github.com/evropiani/Kultr/blob/main/docs/FAQ.md</url>
   <url type="bugtracker">https://github.com/evropiani/Kultr/issues</url>
   <url type="vcs-browser">https://github.com/evropiani/Kultr</url>
   <categories>
@@ -35,18 +52,42 @@
     <color type="primary" scheme_preference="light">#f6f0e5</color>
     <color type="primary" scheme_preference="dark">#2b2724</color>
   </branding>
+  <!-- Read while the Flatpak is built (for their sizes), so they have to be on main already. -->
   <screenshots>
     <screenshot type="default">
       <caption>Home</caption>
+      <caption xml:lang="de">Start</caption>
       <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
-      <caption>Albums</caption>
+      <caption>Your albums</caption>
+      <caption xml:lang="de">Deine Alben</caption>
       <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/albums.png</image>
     </screenshot>
     <screenshot>
-      <caption>InjeKt</caption>
+      <caption>InjeKt shows how it mixes into the next song</caption>
+      <caption xml:lang="de">InjeKt zeigt, wie es in den nächsten Song mischt</caption>
       <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/injekt.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Stations: endless mixes from your library</caption>
+      <caption xml:lang="de">Stationen: endlose Mixe aus deiner Mediathek</caption>
+      <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/stations.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The energy planner</caption>
+      <caption xml:lang="de">Der Energieplaner</caption>
+      <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/planner.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Kultr Studio: make it look your way</caption>
+      <caption xml:lang="de">Kultr Studio: so, wie es dir gefällt</caption>
+      <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/studio.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The dark theme</caption>
+      <caption xml:lang="de">Das dunkle Design</caption>
+      <image>https://raw.githubusercontent.com/evropiani/Kultr/main/docs/screenshots/albums-dark.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1" />

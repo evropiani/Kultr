@@ -114,7 +114,15 @@ try {
   assert('it comes from the evropiani remote', /Origin: evropiani$/m.test(info))
   await beside('flatpak', ['update', '--user', '--appstream', 'evropiani'])
   const listed = join(homedir(), '.local', 'share', 'flatpak', 'appstream', 'evropiani', 'x86_64', 'active', 'appstream.xml')
-  assert('the software apps can show it', existsSync(listed) && readFileSync(listed, 'utf8').includes(`<id>${ID}</id>`))
+  const listing = existsSync(listed) ? readFileSync(listed, 'utf8') : ''
+  assert('the software apps can show it', listing.includes(`<id>${ID}</id>`))
+  const pictures = [...listing.matchAll(/<image type="source"[^>]*>([^<]+)</g)].map((match) => match[1])
+  const asked = readFileSync(join(here, `${ID}.metainfo.xml`), 'utf8').match(/<image>/g).length
+  assert('with every screenshot', pictures.length === asked, `${pictures.length} of ${asked}`)
+  assert('and a description', /<description>\s*<p>[^<]{40}/.test(listing))
+  for (const [kind, link] of [['homepage', 'https://evropiani.com/Kultr/'], ['contact', 'https://discord.com/users/']]) {
+    assert(`and the ${kind} link`, listing.includes(`<url type="${kind}">${link}`))
+  }
   console.log(run('flatpak', ['info', '--user', '--show-permissions', ID]))
 
   console.log('\n== It starts ==')
@@ -122,6 +130,18 @@ try {
   const desktop = JSON.parse(await inPage('new Promise((done) => setTimeout(() => done(JSON.stringify({ version: window.kultrDesktop?.version, text: document.body.innerText.length, title: document.title })), 3000))'))
   assert('the page is there', desktop.text > 20, `${desktop.title}, ${desktop.text} letters`)
   assert('it is the right version', desktop.version === version, desktop.version)
+  const start = JSON.parse(await inPage(`(async () => {
+    const screen = () => document.querySelector('.start')
+    const button = screen()?.querySelector('button')
+    const says = button?.textContent ?? ''
+    button?.click()
+    await new Promise((done) => setTimeout(done, 400))
+    const fading = screen() ? Number(getComputedStyle(screen()).opacity) : -1
+    await new Promise((done) => setTimeout(done, 1200))
+    return JSON.stringify({ says, fading, gone: !screen() })
+  })()`))
+  assert('it opens with the start screen', start.says.length > 3, start.says)
+  assert('the button fades it away', start.fading > 0 && start.fading < 1 && start.gone, `${start.fading} on the way, ${start.gone ? 'gone' : 'still there'} after`)
 
   console.log('\n== The files it may use ==')
   const list = (folder) => inPage(`window.kultrDesktop.listFiles(${JSON.stringify(folder)}, ['mp3']).then((all) => all.files.map((file) => file.rel).join())`)

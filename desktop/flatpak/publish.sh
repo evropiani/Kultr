@@ -47,6 +47,8 @@ cp "$HERE/../build/icon.png" "$OUT/icon.png"
 cat > "$OUT/Kultr.flatpakref" <<REF_FILE
 [Flatpak Ref]
 Title=Kultr
+Comment=Music player for Navidrome or your own files
+Description=Kultr plays the music on your Navidrome server, or the music on your computer without any server. InjeKt mixes one song into the next like a DJ, stations play endless mixes from your library, and everything works offline. Questions or ideas? Write to @evropiani on Discord: https://discord.com/users/319246364246540288
 Name=$ID
 Branch=stable
 Url=$ADDRESS/repo/

@@ -7,6 +7,18 @@ only fixed.
 
 ---
 
+## 1.21.0 — 2026-12-23
+
+### 2026-12-23 18:45 — A start screen
+
+- **Kultr opens with its K and a button.** The button says something else
+  every time ("Let’s listen", "Drop the needle", "Hit it!" and 17 more).
+  Press it, or Enter or Space, and the screen fades away over a second. Kultr
+  gets ready behind it, and no song starts by itself.
+- What's new, the tour and announcements wait until the screen is gone.
+- **Linux: Kultr's page in the software apps** has more screenshots, a fuller
+  description, and links to evropiani.com and to @evropiani on Discord.
+
 ## 1.20.0 — 2026-12-23
 
 ### 2026-12-23 17:30 — Kultr as a Flatpak

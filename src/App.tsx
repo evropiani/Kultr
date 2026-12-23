@@ -25,6 +25,7 @@ import { Recap } from '@/routes/Recap'
 import { UpdateLog, WhatsNew } from '@/components/WhatsNew'
 import { Announcements } from '@/components/Announcements'
 import { Welcome } from '@/components/Welcome'
+import { StartScreen } from '@/components/StartScreen'
 import { AllowDevice, ConfirmLink, DevicesSheet } from '@/components/Devices'
 import { startDevices } from '@/connect/center'
 import { CratePickerModal } from '@/components/Crates'
@@ -35,6 +36,7 @@ import { useAuth } from '@/store/auth'
 import { usePlayer } from '@/store/player'
 import { useSettings } from '@/store/settings'
 import { useUi } from '@/store/ui'
+import { useStart } from '@/store/start'
 import { useSync } from '@/store/sync'
 import { useOffline } from '@/store/offline'
 import { useSelection } from '@/store/selection'
@@ -243,6 +245,8 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
 function Shell() {
   const location = useLocation()
+  // The tour and What's new wait until the start screen has faded away.
+  const started = useStart((state) => state.screen === 'gone')
   const contentRef = useRef<HTMLDivElement>(null)
   const pageRef = useRef<HTMLDivElement>(null)
 
@@ -315,8 +319,12 @@ function Shell() {
       <PlayerBar />
       <QueuePanel />
       <SelectionBar />
-      <Welcome />
-      <WhatsNew />
+      {started ? (
+        <>
+          <Welcome />
+          <WhatsNew />
+        </>
+      ) : null}
     </div>
   )
 }
@@ -325,6 +333,7 @@ export function App() {
   useThemeEffects()
   useBootstrap()
   useKeyboardShortcuts()
+  const started = useStart((state) => state.screen === 'gone')
 
   return (
     <>
@@ -349,9 +358,10 @@ export function App() {
       <DevicesSheet />
       <AllowDevice />
       <ConfirmLink />
-      <Announcements />
+      {started ? <Announcements /> : null}
       <DropZone />
       <Toasts />
+      <StartScreen />
     </>
   )
 }

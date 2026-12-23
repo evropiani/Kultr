@@ -1,4 +1,4 @@
-import { StrictMode, useMemo } from 'react'
+import { StrictMode, useLayoutEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
@@ -30,10 +30,21 @@ function InLanguage() {
   return <App key={code} />
 }
 
+/**
+ * Takes the K that index.html shows away in the very commit that brings the
+ * start screen, so it never blinks. Outside the error boundary, whose page
+ * needs it gone too.
+ */
+function BootGone() {
+  useLayoutEffect(() => document.getElementById('kultr-boot')?.remove(), [])
+  return null
+}
+
 setLanguage(useSettings.getState().language)
 
 createRoot(container).render(
   <StrictMode>
+    <BootGone />
     <ErrorBoundary>
       <BrowserRouter basename={basename || undefined}>
         <InLanguage />
@@ -41,9 +52,6 @@ createRoot(container).render(
     </ErrorBoundary>
   </StrictMode>,
 )
-
-// Remove the pre-bundle placeholder once React has painted.
-requestAnimationFrame(() => document.getElementById('kultr-boot')?.remove())
 
 // Covers kept up to 1.18, under addresses that held the sign-in (vite.config.ts).
 if ('caches' in window) void caches.delete('kultr-cover-art').catch(() => {})

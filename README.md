@@ -92,7 +92,7 @@ again when started by hand.
 | **Equaliser** | Ten bands, nine presets, pre-amp. |
 | **Volume levelling** | ReplayGain, per track or per album, with clipping protection. |
 | **Lyrics** | Synced line-by-line when your files have them, plain text otherwise. |
-| **Everything else** | A welcome on the first start, What's new after an update and the whole update log in Settings → About, queue with drag-to-reorder, favourites, ratings, playlists, sleep timer, internet radio, keyboard shortcuts, light and dark themes, and a PWA install on desktop, Android and iOS. |
+| **Everything else** | A start screen with a button that says something else every time, a welcome on the first start, What's new after an update and the whole update log in Settings → About, queue with drag-to-reorder, favourites, ratings, playlists, sleep timer, internet radio, keyboard shortcuts, light and dark themes, and a PWA install on desktop, Android and iOS. |
 
 It looks like Kultr for iOS: flat cream pages with paper panels and warm black
 text (warm charcoal in the dark theme), and one orange for whatever you can

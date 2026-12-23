@@ -28,8 +28,15 @@ async function quiet(context) {
   await context.route(/evropiani\.com|kultr\.cc|api\.github\.com/, (route) => route.abort())
 }
 
+/** Every page load is a start of Kultr, with its start screen. */
+async function open(page, path) {
+  await page.goto(`${app}${path}`)
+  await page.locator('.start__go').click()
+  await page.locator('.start').waitFor({ state: 'detached' })
+}
+
 async function signIn(page) {
-  await page.goto(`${app}/login`)
+  await open(page, '/login')
   await page.locator('#server').fill(server)
   await page.locator('#label').fill('Living room')
   await page.locator('#username').fill('demo')
@@ -65,7 +72,7 @@ async function shot(page, name, prepare) {
 }
 
 async function go(page, path) {
-  await page.goto(`${app}${path}`)
+  await open(page, path)
   await page.waitForLoadState('networkidle').catch(() => {})
   await skipTour(page)
 }
@@ -214,7 +221,7 @@ async function signedOut() {
   await quiet(context)
   const page = await context.newPage()
   await shot(page, 'login', async () => {
-    await page.goto(`${app}/login`)
+    await open(page, '/login')
     await page.locator('#server').fill('https://music.example.com')
     await page.locator('#label').fill('Living room')
     await page.locator('#username').fill('demo')

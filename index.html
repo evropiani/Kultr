@@ -21,21 +21,25 @@
       #kultr-boot {
         position: fixed; inset: 0; display: grid; place-items: center;
         font: 500 15px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-        color: rgba(243, 237, 226, 0.5); letter-spacing: 0.04em;
       }
-      html[data-theme='light'] #kultr-boot { color: rgba(31, 26, 20, 0.5); }
-      #kultr-boot span { animation: kultr-pulse 1.6s ease-in-out infinite; }
+      /* The K as the start screen has it (.start__mark in app.css), so it
+         stays where it is when the app takes over. It only pulses when that
+         takes long. */
+      #kultr-boot svg {
+        width: clamp(120px, 24vmin, 210px); fill: none; stroke: #e8590c; stroke-width: 49; stroke-linejoin: round;
+        animation: kultr-pulse 1.6s ease-in-out 2s infinite;
+      }
       #kultr-boot[data-error] {
         display: block; place-items: initial; padding-top: 12vh; overflow: auto;
-        color: rgba(243, 237, 226, 0.85); letter-spacing: normal;
+        color: rgba(243, 237, 226, 0.85);
       }
       html[data-theme='light'] #kultr-boot[data-error] { color: #1f1a14; }
       #kultr-boot[data-error] code {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em;
         padding: 1px 5px; border-radius: 5px; background: rgba(128, 128, 128, 0.22);
       }
-      @keyframes kultr-pulse { 0%, 100% { opacity: 0.35 } 50% { opacity: 0.9 } }
-      @media (prefers-reduced-motion: reduce) { #kultr-boot span { animation: none } }
+      @keyframes kultr-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.4 } }
+      @media (prefers-reduced-motion: reduce) { #kultr-boot svg { animation: none } }
     </style>
     <script>
       // Restore the saved theme synchronously to avoid a flash of the wrong one.
@@ -146,7 +150,9 @@
   </head>
   <body>
     <div id="root"></div>
-    <div id="kultr-boot"><span>KULTR</span></div>
+    <div id="kultr-boot">
+      <svg viewBox="214 214 596 596" role="img" aria-label="Kultr"><path d="M257.8,693.5L257.8,330.5A81.9,81.9 0 0,1 339.7,248.6A81.9,81.9 0 0,1 421.6,330.5L421.6,397.1A35.9,35.9 0 0,0 482.8,422.5L637.4,267.9A75.4,75.4 0 0,1 744.1,267.9A75.4,75.4 0 0,1 744.1,374.5L632,486.6A35.9,35.9 0 0,0 632,537.4L744.1,649.5A75.4,75.4 0 0,1 744.1,756.1A75.4,75.4 0 0,1 637.4,756.1L482.8,601.5A35.9,35.9 0 0,0 421.6,626.9L421.6,693.5A81.9,81.9 0 0,1 339.7,775.4A81.9,81.9 0 0,1 257.8,693.5Z" /></svg>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
