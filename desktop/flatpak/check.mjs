@@ -105,13 +105,16 @@ async function inPage(code) {
 
 try {
   console.log('\n== It installs from the link ==')
-  await publish(join(out, 'repo'))
+  console.log(await publish(join(out, 'repo')))
   await beside('flatpak', ['install', '--user', '--noninteractive', `${address}/Kultr.flatpakref`])
   const commit = () => run('flatpak', ['info', '--user', '--show-commit', ID])
   const first = commit()
   const info = run('flatpak', ['info', '--user', ID])
   assert('the version is the one in package.json', new RegExp(`Version: ${version.replaceAll('.', '\\.')}$`, 'm').test(info), version)
   assert('it comes from the evropiani remote', /Origin: evropiani$/m.test(info))
+  await beside('flatpak', ['update', '--user', '--appstream', 'evropiani'])
+  const listed = join(homedir(), '.local', 'share', 'flatpak', 'appstream', 'evropiani', 'x86_64', 'active', 'appstream.xml')
+  assert('the software apps can show it', existsSync(listed) && readFileSync(listed, 'utf8').includes(`<id>${ID}</id>`))
   console.log(run('flatpak', ['info', '--user', '--show-permissions', ID]))
 
   console.log('\n== It starts ==')
