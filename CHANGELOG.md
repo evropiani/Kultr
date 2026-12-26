@@ -9,7 +9,7 @@ only fixed.
 
 ## 1.22.0 — 2026-12-26
 
-### 2026-12-26 18:00 — Konnekt
+### 2026-12-26 18:30 — Konnekt
 
 - **Play on device is now Konnekt.** It has a new name, and your linked
   devices stay linked.
