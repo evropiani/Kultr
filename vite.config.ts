@@ -47,7 +47,7 @@ const contentPolicy = (): Plugin => ({
  *   KULTR_PROXY_TARGET   - during `npm run dev`, requests to /rest and /share
  *                          are proxied to this Navidrome instance so the browser
  *                          never sees a cross-origin request.
- *   KULTR_MESSENGER      - the messenger Play on device goes through, when you
+ *   KULTR_MESSENGER      - the messenger Konnekt goes through, when you
  *                          run your own (relay/README.md).
  */
 export default defineConfig(({ mode }) => {
@@ -116,6 +116,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // Music that comes straight from another device (Konnekt).
+          importScripts: ['konnekt-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           // Never let the service worker intercept the Subsonic API or audio

@@ -101,14 +101,16 @@ export function PlayerBar() {
             {song.album ? ` — ${song.album}` : ''}
           </span>
         </div>
-        <button
-          className="iconbtn"
-          data-active={starred}
-          aria-label={starred ? t("Remove from favourites") : t("Add to favourites")}
-          onClick={async () => setStarred(await toggleStarSong(song, starred))}
-        >
-          <Heart size={16} fill={starred ? 'currentColor' : 'none'} />
-        </button>
+        {song.kultrVisit ? null : (
+          <button
+            className="iconbtn"
+            data-active={starred}
+            aria-label={starred ? t("Remove from favourites") : t("Add to favourites")}
+            onClick={async () => setStarred(await toggleStarSong(song, starred))}
+          >
+            <Heart size={16} fill={starred ? 'currentColor' : 'none'} />
+          </button>
+        )}
         {player.transition ? (
           <span className="badge" data-tone="accent" title={player.transition.plan.reason}>
             <Sparkles size={11} />

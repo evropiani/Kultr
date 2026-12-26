@@ -1820,7 +1820,7 @@
   background: var(--line);
 }
 
-/* ------------------------------------------------------------ play on device */
+/* ------------------------------------------------------------ konnekt */
 
 .devices__button {
   position: relative;
@@ -1849,10 +1849,83 @@
 .devices__on[data-compact='true'] {
   max-width: 130px;
 }
+.devices__switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.devices__switch > span {
+  display: grid;
+  gap: 2px;
+}
+.devices__group + .devices__group {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.devices__group h3 {
+  margin: 0 0 8px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 600;
+}
 .devices__list {
   display: grid;
   gap: 4px;
   margin: 0 -8px;
+}
+/* A shared device, and the ✕ that disconnects it. */
+.devices__shared {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.devices__shared .devices__row {
+  flex: 1;
+  min-width: 0;
+}
+.devices__qr {
+  display: block;
+  width: min(220px, 100%);
+  margin: 4px auto 0;
+  border-radius: var(--r-md);
+}
+.devices__guest {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 28px;
+  color: var(--accent);
+  text-align: center;
+}
+.devices__art {
+  width: min(300px, 38vh);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--r-lg);
+  object-fit: cover;
+}
+.devices__guest h1 {
+  color: var(--ink);
+  font-size: 24px;
+}
+.devices__guest .devices__actions {
+  justify-content: center;
+  margin-top: 6px;
+}
+.app--guest {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'main'
+    'player';
 }
 .devices__row {
   display: flex;
@@ -1939,10 +2012,12 @@ p.devices__status {
 .devices__status .row__hint + .devices__actions {
   margin-top: 0;
 }
-.devices__row + .devices__status,
 .devices__list + .devices__status {
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.devices__switch + .devices__status,
+.devices__group h3 + .devices__status {
+  margin-top: 0;
 }
 @media (max-width: 860px) {
   /* The button beside it is lit already. */

@@ -1,4 +1,4 @@
-# Play on device
+# Konnekt
 
 Play music on one of your devices and control it from another: the computer
 by the speakers plays, the phone on the sofa skips, seeks, changes the volume
@@ -14,7 +14,7 @@ on the iPhone and on Android, at home or away.
 ## Using it
 
 1. Click the devices button next to the volume (or in the full player) and
-   turn **Play on device** on. Do the same on your other devices. It is off
+   turn **Konnekt** on. Do the same on your other devices. It is off
    until you do.
 2. Devices signed in to the **same Navidrome account** find each other. The
    first one is linked at once; every further one asks, and a linked device
@@ -33,7 +33,7 @@ just gives you the controls. Pick **This device** to bring the music back.
 The device that plays does so by itself, with its own InjeKt, equaliser and
 downloads. The remote control can be closed; the music goes on.
 
-**Settings → Play on device** has the device's name, the list of linked
+**Settings → Konnekt** has the device's name, the list of linked
 devices with a button to remove each, and the switch.
 
 ## What it can't do

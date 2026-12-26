@@ -3,7 +3,7 @@ import type { RepeatMode } from '@/store/player'
 
 /**
  * What the devices tell each other. The full description, shared with Kultr
- * for iOS and Android, is in docs/PLAY-ON-DEVICE.md.
+ * for iOS and Android, is in docs/KONNEKT.md.
  */
 
 export type DeviceOs = 'web' | 'desktop' | 'ios' | 'android'
@@ -25,6 +25,10 @@ export interface SongRef {
   st?: string
   /** Added by Karousel. */
   k?: boolean
+  /** On a visit: the song's address for the time of the visit, after the order's `b`. */
+  u?: string
+  /** On a visit: this song belongs to the device that hears this, not to the one that says it. */
+  v?: boolean
 }
 
 /** Every message has its kind, the sender's session and a number that only goes up. */
@@ -85,17 +89,20 @@ export interface Watch extends Base {
 
 export type Order =
   | { do: 'play' | 'pause' | 'next' | 'previous' | 'mix' | 'shuffle' | 'repeat' | 'clear' }
+  /** On a visit: move what plays there to the device that asks. */
+  | { do: 'give' }
   | { do: 'seek'; pos: number }
   | { do: 'volume'; vol: number }
   /** Places in the queue come with the song's id: when it has moved since, that song is looked for. */
   | { do: 'jump'; i: number; id: string }
   | { do: 'remove'; i: number; id: string }
   | { do: 'move'; i: number; id: string; dest: number }
-  | { do: 'add'; songs: SongRef[]; at: 'next' | 'end' }
+  /** `b`, in these three: what the addresses in `songs` begin with. */
+  | { do: 'add'; songs: SongRef[]; at: 'next' | 'end'; b?: string }
   /** Play these as if picked on that device: its shuffle applies. */
-  | { do: 'start'; songs: SongRef[]; i: number; src: string }
+  | { do: 'start'; songs: SongRef[]; i: number; src: string; b?: string }
   /** Take over a queue as it is, order, place and all. */
-  | { do: 'load'; songs: SongRef[]; i: number; pos: number; play: boolean; src: string; repeat: RepeatMode }
+  | { do: 'load'; songs: SongRef[]; i: number; pos: number; play: boolean; src: string; repeat: RepeatMode; b?: string }
 
 export type Command = Base & {
   k: 'cmd'
@@ -111,7 +118,8 @@ export interface Done extends Base {
   ok: boolean
   /** Songs that device doesn't have. */
   missing?: number
-  why?: 'blocked' | 'missing' | 'failed'
+  /** `unreachable`: on a visit, the music can't get there, by address or directly. */
+  why?: 'blocked' | 'missing' | 'failed' | 'unreachable'
 }
 
 /** The group has a new secret (a device was removed): the box holds it, for one device. */
@@ -128,7 +136,40 @@ export interface Removed extends Base {
   to: string
 }
 
-export type GroupMessage = Hello | DeviceState | QueueMessage | Watch | Command | Done | MoveOn | Removed
+/** The visit is over: neither end keeps anything of it. */
+export interface Bye extends Base {
+  k: 'bye'
+}
+
+/** Going to sleep (a phone in a pocket), but the visit goes on. */
+export interface Nap extends Base {
+  k: 'nap'
+}
+
+/** On a visit: the cover of a song that belongs to the device that hears this. */
+export interface CoverWanted extends Base {
+  k: 'art'
+  id: string
+}
+export interface Cover extends Base {
+  k: 'pic'
+  id: string
+  /** A small JPEG as base64url, or absent when there is none. */
+  d?: string
+}
+
+/** On a visit: setting up a direct connection for the music. The device that wants to hear it offers. */
+export interface Signal extends Base {
+  k: 'rtc'
+  to: string
+  /** Which attempt this is about. */
+  c: string
+  /** What WebRTC wants the other end to know: an offer, or the answer to it. */
+  o?: string
+  a?: string
+}
+
+export type GroupMessage = Hello | DeviceState | QueueMessage | Watch | Command | Done | MoveOn | Removed | Bye | Nap | CoverWanted | Cover | Signal
 
 /**
  * "May I come in?", in two steps: first only `q`, which settles the key
@@ -169,7 +210,25 @@ export interface Deny extends Base {
   to: string
   q: string
 }
-export type LinkMessage = Ask | Check | Allow | Deny
+/** "I typed your code": the start of a visit. */
+export interface Knock extends Base {
+  k: 'knock'
+  id: string
+  name: string
+  os: DeviceOs
+  pub: string
+}
+/** The answer of the device that shows the code, to the first one that knocked. */
+export interface Welcome extends Base {
+  k: 'welcome'
+  /** The `pub` that knocked. */
+  to: string
+  id: string
+  name: string
+  os: DeviceOs
+  pub: string
+}
+export type LinkMessage = Ask | Check | Allow | Deny | Knock | Welcome
 
 export const PROTOCOL = 1
 
@@ -213,6 +272,45 @@ export function songOf(ref: SongRef): Song {
   return song
 }
 
+// ------------------------------------------------------------------ visits --
+
+/** Songs that belong to the other device of a visit have ids of their own here, so none is taken for one of this library. */
+const VISITING = 'konnekt:'
+
+export const isVisiting = (id: string | undefined): boolean => Boolean(id?.startsWith(VISITING))
+
+/**
+ * A song of this device, or one it got from the visit `visit`, as that
+ * visit's other device knows it. Its own cover and artist pages mean nothing
+ * there; the album does, for asking for its cover only once.
+ */
+export function visitRefOf(song: Song, visit: string): SongRef {
+  const ref = refOf(song)
+  delete ref.c
+  delete ref.ri
+  const from = song.kultrVisit
+  if (from?.visit === visit) return { ...ref, id: from.id, v: true }
+  if (soundsLikeAlac(song)) ref.sf = 'alac'
+  return ref
+}
+
+/** Apple Lossless hides in the same files as AAC, and few devices play it. Nobody makes AAC with a bitrate like that. */
+const soundsLikeAlac = (song: Song): boolean => /^(m4a|mp4)$/i.test(song.suffix ?? '') && (song.bitRate ?? 0) > 500
+
+/** What came along with an order on a visit, as a song to be played from there. */
+export function visitingSong(ref: SongRef, visit: string, base = ''): Song {
+  const song = songOf({ id: `${VISITING}${visit}:${ref.id}`, t: ref.t, a: ref.a, al: ref.al, d: ref.d, sf: ref.sf, st: ref.st, k: ref.k })
+  const link = ref.u === undefined ? '' : base + ref.u
+  song.kultrVisit = { visit, id: ref.id, ...(ref.ai ? { album: ref.ai } : {}), ...(SHARED.test(link) ? { link } : {}) }
+  return song
+}
+
+/** The only addresses taken from somebody else: songs in a share link of Navidrome. */
+const SHARED = /^https?:\/\/[^/?#\s]+(?:\/[^?#\s]*)?\/share\/s\/[\w-]+\.[\w-]+\.[\w-]+$/
+
+/** The id by which the other device of `visit` (null: a device of one's own) knows `song`. */
+export const wireId = (song: Song, visit: string | null): string => (visit !== null && song.kultrVisit?.visit === visit ? song.kultrVisit.id : song.id)
+
 const same = (value: string | undefined): string => (value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()
 const nameOf = (title: string | undefined, artist: string | undefined): string => `${same(title)}\n${same(artist)}`
 
@@ -236,6 +334,8 @@ export function findSongs(
       const own = byId.get(ref.id)
       let song: Song | null = null
       if (ref.st) song = songOf(ref)
+      // Somebody else's, playing on a device of one's own: only that one has it.
+      else if (isVisiting(ref.id)) song = null
       else if (own && (sameLibrary || same(own.title) === same(ref.t))) song = own
       else if (sameLibrary) song = songOf(ref)
       else {
@@ -302,6 +402,19 @@ export function readMessage<T extends GroupMessage | LinkMessage>(value: unknown
         return has('to') && counts('c') && typeof message.ok === 'boolean'
       case 'moved':
         return has('to', 'pub', 'box')
+      case 'bye':
+      case 'nap':
+        return true
+      case 'art':
+        return has('id')
+      case 'pic':
+        return has('id') && (message.d === undefined || isText(message.d))
+      case 'rtc':
+        return has('to', 'c') && (isText(message.o) || isText(message.a))
+      case 'knock':
+        return has('id', 'name', 'os') && isKey(message.pub, 87)
+      case 'welcome':
+        return has('to', 'id', 'name', 'os') && isKey(message.pub, 87)
       case 'allow':
         return has('to', 'q', 'pub', 'box')
       case 'removed':
@@ -341,5 +454,5 @@ const isKey = (value: unknown, letters: number): boolean => typeof value === 'st
 
 function isRef(value: unknown): value is SongRef {
   const ref = value as Record<string, unknown> | null
-  return Boolean(ref && typeof ref === 'object' && isText(ref.id) && isText(ref.t))
+  return Boolean(ref && typeof ref === 'object' && isText(ref.id) && isText(ref.t) && (ref.u === undefined || isText(ref.u)) && (ref.st === undefined || (isText(ref.st) && /^https?:/i.test(ref.st))))
 }

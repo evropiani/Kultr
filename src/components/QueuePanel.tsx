@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { History, ListMusic, ListPlus, ListX, Trash2, X } from 'lucide-react'
-import type { Song } from '@/api/types'
+import { isForeign, type Song } from '@/api/types'
 import { createPlaylistWith } from '@/lib/actions'
 import { artUrl } from '@/lib/artwork'
 import { formatCount, formatTime } from '@/lib/format'
@@ -32,7 +32,9 @@ export function QueuePanel() {
   // What Karousel added goes under its own heading.
   const firstKarousel = upcoming.findIndex((song) => song.kultrKarousel)
   // Waiting to top the queue up; a repeating queue never runs out, so not then.
-  const waiting = karousel && player.repeat === 'off' && firstKarousel < 0 && !player.current()?.kultrStreamUrl
+  const current = player.current()
+  const foreign = Boolean(current && isForeign(current))
+  const waiting = karousel && player.repeat === 'off' && firstKarousel < 0 && !foreign
 
   return (
     <aside className="queue glass glass-strong" ref={ref} aria-label={t("Play queue")} data-leaving={leaving}>
@@ -200,7 +202,7 @@ function QueueItem({
 
 /** Keep the session as a playlist, named for when it was. */
 async function saveSession(songs: Song[]): Promise<void> {
-  const music = songs.filter((song) => !song.kultrStreamUrl)
+  const music = songs.filter((song) => !isForeign(song))
   if (!music.length) return
   const when = new Date().toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   await createPlaylistWith(t('Session · %@', when), music.map((song) => song.id))

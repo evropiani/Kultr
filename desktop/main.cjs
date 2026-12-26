@@ -20,6 +20,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { setupEditing } = require('./editing.cjs')
 const { fromApp, handleOwn, isOwnPage, setOrigin } = require('./guard.cjs')
+const { setupVolume } = require('./volume.cjs')
 
 const PORTS = [41814, 41815, 41816, 41817]
 const APP_DIR = path.join(__dirname, 'app')
@@ -479,7 +480,7 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
-      // Another device may start the music here (Play on device).
+      // Another device may start the music here (Konnekt).
       autoplayPolicy: 'no-user-gesture-required',
     },
   })
@@ -561,6 +562,7 @@ app.whenReady().then(async () => {
   if (process.platform === 'win32') app.setAppUserModelId('cc.kultr.desktop')
   allowedRoots = loadFolders()
   setupEditing({ resolveInside })
+  setupVolume(() => BrowserWindow.getAllWindows()[0] ?? null)
   try {
     if (!(await openServer())) {
       app.quit()

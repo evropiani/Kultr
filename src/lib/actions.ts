@@ -34,6 +34,8 @@ function patchQueue(songId: string, patch: Partial<Song>): void {
  */
 export async function toggleStarSong(song: Song, isStarred = Boolean(song.starred)): Promise<boolean> {
   const starred = isStarred
+  // Somebody else's, playing here for a while: it isn't in this library.
+  if (song.kultrVisit) return starred
   try {
     const client = getClient()
     if (starred) await client.unstar({ id: song.id })

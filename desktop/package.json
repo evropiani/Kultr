@@ -34,6 +34,7 @@
       "editing.cjs",
       "guard.cjs",
       "swap.cjs",
+      "volume.cjs",
       "build/icon.png",
       "app/**/*",
       "package.json",
@@ -46,6 +47,12 @@
     "artifactName": "Kultr-${version}-${os}-${arch}.${ext}",
     "win": {
       "icon": "build/icon.ico",
+      "extraResources": [
+        {
+          "from": "native/kultr-volume.exe",
+          "to": "kultr-volume.exe"
+        }
+      ],
       "target": [
         {
           "target": "nsis",

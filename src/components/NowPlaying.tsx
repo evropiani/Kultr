@@ -11,7 +11,7 @@ import {
   PanelRightOpen,
   Sparkles,
 } from 'lucide-react'
-import type { Song } from '@/api/types'
+import { isForeign, type Song } from '@/api/types'
 import { artUrl } from '@/lib/artwork'
 import { toggleStarSong } from '@/lib/actions'
 import { formatTime } from '@/lib/format'
@@ -194,14 +194,16 @@ export function NowPlaying() {
             <div className="npv__buttons">
               <div className="npv__side">
                 <ShuffleButton size={18} />
-                <button
-                  className="iconbtn"
-                  data-active={starred}
-                  aria-label={t("Favourite")}
-                  onClick={async () => setStarred(await toggleStarSong(song, starred))}
-                >
-                  <Heart size={18} fill={starred ? 'currentColor' : 'none'} />
-                </button>
+                {song.kultrVisit ? null : (
+                  <button
+                    className="iconbtn"
+                    data-active={starred}
+                    aria-label={t("Favourite")}
+                    onClick={async () => setStarred(await toggleStarSong(song, starred))}
+                  >
+                    <Heart size={18} fill={starred ? 'currentColor' : 'none'} />
+                  </button>
+                )}
                 <button className="iconbtn" aria-label={t("Previous")} onClick={() => void player.previous()}>
                   <SkipBack size={24} fill="currentColor" />
                 </button>
@@ -271,7 +273,9 @@ function UpNext() {
   const split = upcoming.findIndex((song) => song.kultrKarousel)
   const firstKarousel = split >= 0 ? split : upcoming.length
   // Waiting to top the queue up; a repeating queue never runs out, so not then.
-  const waiting = karousel && player.repeat === 'off' && split < 0 && !player.current()?.kultrStreamUrl
+  const current = player.current()
+  const foreign = Boolean(current && isForeign(current))
+  const waiting = karousel && player.repeat === 'off' && split < 0 && !foreign
 
   const row = (song: Song, offset: number) => (
     <button

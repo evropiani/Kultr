@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Song } from '@/api/types'
+import { isForeign, type Song } from '@/api/types'
 import { maybeClient } from '@/api/subsonic'
 import { addHistory, getAlbum, getAnalysis, patchAlbum, patchSong, songIdsPlayedSince } from '@/db'
 import { flushPendingScrobbles, sendPlay } from '@/sync/listening'
@@ -15,6 +15,7 @@ import { settings, useSettings } from './settings'
 import { useAuth } from './auth'
 import { useToast } from './ui'
 import { remote } from '@/connect/remote'
+import { useCovers, visitCover } from '@/connect/covers'
 import { t } from '@/i18n'
 
 export type { RepeatMode } from '@/lib/queue'
@@ -94,8 +95,10 @@ export interface PlayerState {
   endStation: () => void
   /** Mix into the next track now, as InjeKt would at the end of this one. False when there is none. */
   mixNow: () => Promise<boolean>
-  /** Take over a queue exactly as it was playing on another device (Play on device). */
+  /** Take over a queue exactly as it was playing on another device (Konnekt). */
   takeOver: (queue: { songs: Song[]; index: number; position: number; play: boolean; source: string; repeat: RepeatMode }) => Promise<void>
+  /** A visit is over (Konnekt): its songs leave the queue, and stop if one of them plays. */
+  dropVisit: (visit: string) => void
   restoreSession: () => Promise<void>
   init: () => void
 }
@@ -132,6 +135,8 @@ function persistSession(): void {
     if (restoring || remote.player) return
     const state = usePlayer.getState()
     try {
+      // A visitor's music is gone by the next time.
+      if (state.queue.some((song) => song.kultrVisit)) return
       const payload: SavedSession = {
         ...sessionWindow(state.queue, state.index),
         position: engine.currentTime,
@@ -251,6 +256,12 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     // paused, Karousel's songs (or yours) would otherwise be gone on a reload.
     usePlayer.subscribe((state, previous) => {
       if (state.queue !== previous.queue || state.index !== previous.index) persistSession()
+    })
+
+    // A visitor's cover comes later than the song.
+    useCovers.subscribe(() => {
+      const song = get().current()
+      if (song?.kultrVisit && !remote.player) setMediaSessionMetadata(song)
     })
 
     // Keep the engine in step with settings changes.
@@ -635,6 +646,24 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
   },
 
+  dropVisit(visit) {
+    const state = get()
+    const here = (song: Song) => song.kultrVisit?.visit !== visit
+    if (state.queue.every(here) || remote.player) return
+    const current = state.current()
+    const queue = state.queue.filter(here)
+    if (current && !here(current)) {
+      engine.stop()
+      set({ playback: 'idle', currentTime: 0, duration: 0, transition: null, source: '' })
+    }
+    set({
+      queue,
+      unshuffled: state.unshuffled?.filter(here) ?? null,
+      index: queue.length ? Math.min(queue.length - 1, Math.max(0, state.queue.slice(0, state.index).filter(here).length)) : -1,
+    })
+    engine.clearPendingTransition()
+  },
+
   async restoreSession() {
     if (!settings().resumeOnStart) return
     try {
@@ -697,8 +726,8 @@ function trackListening(currentTime: number, duration: number): void {
 }
 
 async function submitScrobble(song: Song, seconds: number, completed: boolean): Promise<void> {
-  // Internet radio is not a library track: nothing to count, nothing to send.
-  if (song.kultrStreamUrl) return
+  // Internet radio and a visitor's music are not library tracks: nothing to count, nothing to send.
+  if (isForeign(song)) return
   const playedAt = Date.now()
   const send = settings().scrobble
   // Written as pending first, so a play that cannot be sent right now is
@@ -742,7 +771,7 @@ function onTrackStarted(state: PlayerState): void {
   scrobbledFor = null
   setMediaSessionMetadata(song)
 
-  if (nowPlayingFor !== song.id && settings().scrobble) {
+  if (nowPlayingFor !== song.id && settings().scrobble && !song.kultrVisit) {
     nowPlayingFor = song.id
     void maybeClient()
       ?.scrobble(song.id, false)
@@ -755,7 +784,7 @@ function onTrackStarted(state: PlayerState): void {
   if (settings().injektEnabled && settings().injektAnalyseAhead) {
     const { queue, index } = usePlayer.getState()
     const afterNext = queue[index + 2]
-    if (afterNext && !afterNext.kultrStreamUrl) void analyseTrack(afterNext)
+    if (afterNext && !isForeign(afterNext)) void analyseTrack(afterNext)
   }
 }
 
@@ -827,7 +856,8 @@ function extendQueue(): Promise<boolean> {
 async function addKarouselSongs(): Promise<boolean> {
   const { queue, index } = usePlayer.getState()
   const seed = queue[index]
-  if (!seed) return false
+  // After somebody else's music it stays quiet: this library knows nothing like it.
+  if (!seed || seed.kultrVisit) return false
   // The track playing and the ones before it, and a couple the user chose
   // themselves, so the music stays close to where it started.
   const before = queue.slice(Math.max(0, index - 4), index).reverse()
@@ -946,7 +976,8 @@ function checkSleepTimer(): void {
 function setMediaSessionMetadata(song: Song): void {
   if (!('mediaSession' in navigator)) return
   const client = maybeClient()
-  const art = client?.coverArtUrl(song.coverArt ?? song.albumId, 512)
+  const visiting = song.kultrVisit ? visitCover(song) : ''
+  const art = song.kultrVisit ? '' : client?.coverArtUrl(song.coverArt ?? song.albumId, 512)
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: song.title,
@@ -958,7 +989,9 @@ function setMediaSessionMetadata(song: Song): void {
             { src: client!.coverArtUrl(song.coverArt ?? song.albumId, 384), sizes: '384x384' },
             { src: art, sizes: '512x512' },
           ]
-        : [],
+        : visiting
+          ? [{ src: visiting, sizes: '320x320', type: 'image/jpeg' }]
+          : [],
     })
   } catch {
     /* Firefox occasionally throws on artwork URLs */

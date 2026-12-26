@@ -63,7 +63,16 @@ export interface Song {
    * not chosen by the user. Such songs leave the queue when Karousel goes off.
    */
   kultrKarousel?: boolean
+  /**
+   * Kultr-only: this song belongs to a device connected for a while with
+   * Konnekt (a visit), and plays from there. `id` is what it is called there,
+   * `album` what its album is, and `link` an address for the time of the visit.
+   */
+  kultrVisit?: { visit: string; id: string; album?: string; link?: string }
 }
+
+/** Not from this library (internet radio, or music of a device on a visit): nothing to rate, count, analyse or keep. */
+export const isForeign = (song: Song): boolean => Boolean(song.kultrStreamUrl || song.kultrVisit)
 
 export interface Album {
   id: string

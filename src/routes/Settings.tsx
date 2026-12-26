@@ -1013,9 +1013,9 @@ export function Settings() {
         </Row>
       </Panel>
 
-      {/* -------------------------------------------------- play on device */}
+      {/* -------------------------------------------------- konnekt */}
       <Panel
-        title={t('Play on device')}
+        title={t('Konnekt')}
         icon={<MonitorSpeaker size={16} />}
         description={t('Play music on another device that has Kultr open, and use this one as its remote control.')}
       >

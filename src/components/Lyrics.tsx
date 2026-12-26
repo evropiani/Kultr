@@ -29,11 +29,16 @@ export function Lyrics({ song }: { song: Song }) {
 
     const load = async () => {
       const client = maybeClient()
-      if (!client) return
+      if (!client) {
+        setLines([])
+        setLoading(false)
+        return
+      }
 
       let structured: StructuredLyrics[] = []
       try {
-        structured = await client.getLyricsBySongId(song.id)
+        // A visitor's song has an id of its own; this server may still know the words by its name.
+        if (!song.kultrVisit) structured = await client.getLyricsBySongId(song.id)
       } catch {
         /* older servers do not implement it */
       }

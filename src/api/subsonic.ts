@@ -430,7 +430,7 @@ export class SubsonicClient {
 
   // -------------------------------------------------------------- playlists --
 
-  /** The playlists people made. The one Kultr keeps for Play on device is left out. */
+  /** The playlists people made. The one Kultr keeps for Konnekt is left out. */
   async getPlaylists(): Promise<Playlist[]> {
     return (await this.getEveryPlaylist()).filter((playlist) => !playlist.comment?.startsWith('kultr-link:'))
   }
@@ -553,12 +553,18 @@ export class SubsonicClient {
     return res.shares?.share ?? []
   }
 
-  async createShare(ids: string[], description?: string): Promise<Share | undefined> {
+  /** Makes songs or albums open to everyone with the link, until `expires` (milliseconds) if it is given. */
+  async createShare(ids: string[], description?: string, expires?: number): Promise<Share | undefined> {
     const res = await this.request<{ shares?: { share?: Share[] } }>('createShare', {
       id: ids,
       description,
+      expires,
     })
     return res.shares?.share?.[0]
+  }
+
+  async deleteShare(id: string): Promise<void> {
+    await this.request('deleteShare', { id })
   }
 
   async getNowPlaying(): Promise<Song[]> {

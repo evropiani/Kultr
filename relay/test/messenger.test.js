@@ -57,7 +57,7 @@ async function join(name) {
 test('says what it is, and nothing else over HTTP', async () => {
   const home = await server.fetch('/')
   assert.equal(home.status, 200)
-  assert.match(await home.text(), /Play on device/)
+  assert.match(await home.text(), /Konnekt/)
   assert.equal((await server.fetch('/v1/room/short')).status, 404)
   assert.equal((await server.fetch(`/v1/room/${room('a')}`)).status, 426)
 })

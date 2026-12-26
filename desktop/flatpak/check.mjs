@@ -3,7 +3,7 @@
 // and checks that `flatpak update` fetches it. Needs release/flatpak/repo
 // (build.mjs) and a display (xvfb-run). Signs with a key made for the check.
 //
-//   xvfb-run -a dbus-run-session -- node flatpak/check.mjs
+//   xvfb-run -a dbus-run-session -- flatpak/with-sound.sh node flatpak/check.mjs
 //
 // For GitHub's machines: it installs, changes and stops the Kultr of whoever
 // runs it.
@@ -150,6 +150,15 @@ try {
   assert('it does not see the rest of the home folder', other.startsWith('error'), other.split('\n')[0])
   await inPage(`window.kultrDesktop.editing.replaceLocal(${JSON.stringify(music)}, 'kultr-check.mp3', new TextEncoder().encode('edited'))`)
   assert('it saves an edited song', readFileSync(join(music, 'kultr-check.mp3'), 'utf8') === 'edited')
+
+  console.log('\n== The computer’s volume ==')
+  const loud = await inPage(`new Promise((done) => {
+    const volume = window.kultrDesktop.volume
+    volume.watch(true)
+    setTimeout(() => volume.set(37).then((now) => done(String(now))), 2500)
+  })`)
+  const sink = run('pactl', ['get-sink-volume', '@DEFAULT_SINK@']).split('\n')[0]
+  assert('it can change it from its sandbox', loud === '37' && /\b37%/.test(sink), `${loud}; ${sink}`)
 
   console.log('\n== A second start finds the first ==')
   const second = spawn('flatpak', ['run', ID], { stdio: 'inherit' })

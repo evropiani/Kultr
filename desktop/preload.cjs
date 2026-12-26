@@ -1,6 +1,6 @@
 // The small bridge the desktop app adds to the page: choosing music folders
 // and reading them, and saving edited songs (to the server's files or a music
-// folder), through the main process. Nothing else of Node or Electron is
+// folder), and the computer's volume, through the main process. Nothing else of Node or Electron is
 // reachable from the page.
 
 const { contextBridge, ipcRenderer } = require('electron')
@@ -16,6 +16,8 @@ const call = async (channel, ...args) => {
 
 const progressListeners = new Map()
 ipcRenderer.on('kultr:edit-progress', (_event, job, fraction) => progressListeners.get(job)?.(fraction))
+let volumeListener = null
+ipcRenderer.on('kultr:volume', (_event, volume) => volumeListener?.(volume))
 const base = `http://127.0.0.1:${info.port}`
 
 contextBridge.exposeInMainWorld('kultrDesktop', {
@@ -28,6 +30,11 @@ contextBridge.exposeInMainWorld('kultrDesktop', {
   fileUrl: (root, rel) =>
     `${base}/__kultr/file?token=${info.token}&root=${encodeURIComponent(root)}&rel=${encodeURIComponent(rel)}`,
   openExternal: (url) => ipcRenderer.invoke('kultr:open-external', url),
+  volume: {
+    watch: (on) => ipcRenderer.send('kultr:volume-watch', Boolean(on)),
+    set: (volume) => ipcRenderer.invoke('kultr:volume-set', volume),
+    onChange: (listener) => (volumeListener = listener),
+  },
   editing: {
     connection: (profileId) => call('kultr:edit-connection', profileId),
     saveConnection: (profileId, draft, password) => call('kultr:edit-connection-save', profileId, draft, password),

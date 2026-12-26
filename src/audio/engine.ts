@@ -2,6 +2,7 @@ import type { Song } from '@/api/types'
 import { getClient } from '@/api/subsonic'
 import { getOffline } from '@/db'
 import { isLocalId, localPlayable } from '@/local/files'
+import { linkFailed, visitSource } from '@/connect/music'
 import { getStoredFolder, readFromFolder } from '@/lib/filesystem'
 import { EQ_BANDS, settings, type CrossfadeCurve } from '@/store/settings'
 import { getAudioContext, isWebAudioSupported, unlockAudio } from './context'
@@ -307,12 +308,19 @@ export class AudioEngine {
     })
     deck.el.addEventListener('error', () => {
       if (deck.id !== this.activeId) return
+      // By its link from the other device's server it didn't work: straight from the device then.
+      if (deck.song && linkFailed(deck.song)) {
+        void this.play(deck.song, { startAt: deck.el.currentTime || 0, autoplay: this.state !== 'paused' })
+        return
+      }
       const code = deck.el.error?.code
       const message =
         code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
           ? t('This file format is not supported by your browser. Try enabling transcoding in Navidrome.')
           : code === MediaError.MEDIA_ERR_NETWORK
-            ? t('The connection to your server dropped while streaming.')
+            ? deck.song?.kultrVisit
+              ? t('The connection to the other device dropped.')
+              : t('The connection to your server dropped while streaming.')
             : t('Playback failed.')
       this.setState('error')
       this.callbacks.onError(message)
@@ -365,6 +373,8 @@ export class AudioEngine {
     if (song.kultrStreamUrl) return { url: song.kultrStreamUrl, objectUrl: null }
     // Music on this computer: the file itself.
     if (isLocalId(song.id)) return localPlayable(song)
+    // Music of a device on a visit (Konnekt).
+    if (song.kultrVisit) return visitSource(song)
 
     if (settings().offlineFirst || song.kultrOffline) {
       try {

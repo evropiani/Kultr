@@ -40,6 +40,7 @@ import { useToast, useUi } from '@/store/ui'
 import { Menu, useMenu, type MenuItem } from './ui'
 import { OfflineProgressBar } from './Offline'
 import { afterNextPaint, usePresence, useSlidingIndicator } from '@/lib/motion'
+import { DevicesButton } from './Devices'
 import { Logo } from './Logo'
 import { commandFor, runCommand } from '@/lib/commandRunner'
 import { t } from '@/i18n'
@@ -74,8 +75,9 @@ export function Backdrop() {
     setLayers((previous) =>
       previous.showA ? { ...previous, b: url, showA: false } : { ...previous, a: url, showA: true },
     )
+    // Once more when a cover comes later than its song (Konnekt).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songId])
+  }, [songId, Boolean(url)])
 
   // Drive the accent colour from the artwork, or from the fixed colour.
   useEffect(() => {
@@ -110,7 +112,7 @@ export function Backdrop() {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songId, accentMode, accent, accentBlend, setAccent, resolvedTheme])
+  }, [songId, Boolean(url), accentMode, accent, accentBlend, setAccent, resolvedTheme])
 
   return (
     <div className="backdrop" aria-hidden="true">
@@ -409,6 +411,8 @@ export function TopBar() {
           <span className="pill__label">{t("Check for updates")}</span>
         )}
       </button>
+
+      <DevicesButton size={18} />
 
       <button
         className="iconbtn"

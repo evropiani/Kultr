@@ -1,5 +1,6 @@
 import { maybeClient } from '@/api/subsonic'
 import type { Album, Artist, Song } from '@/api/types'
+import { visitCover } from '@/connect/covers'
 
 /** Cover art URL for anything that has artwork, with a size hint. */
 export function artUrl(
@@ -7,6 +8,7 @@ export function artUrl(
   size = 300,
 ): string {
   if (!item) return ''
+  if ((item as Song).kultrVisit) return visitCover(item as Song)
   const client = maybeClient()
   if (!client) return ''
   const coverArt =

@@ -1,6 +1,6 @@
 /**
  * Kultr's messenger: how the Kultr apps of one person reach each other for
- * Play on device.
+ * Konnekt.
  *
  * A room is a group of linked devices. The messenger passes what one device
  * sends to the others in its room, and that is all it does:
@@ -14,7 +14,7 @@
  *    is what lets a device in; without the key, being in gives nothing.
  *
  * Rooms sleep while nobody talks (WebSocket hibernation), so a device that
- * is only connected costs nothing. The protocol is in docs/PLAY-ON-DEVICE.md.
+ * is only connected costs nothing. The protocol is in docs/KONNEKT.md.
  */
 import { DurableObject } from 'cloudflare:workers'
 import { BURST, MAX_MESSAGE, MAX_PEERS, PER_SECOND, STALE_MS } from './limits.js'
@@ -26,7 +26,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     if (url.pathname === '/') {
-      return new Response("This is the messenger behind Kultr's Play on device. It passes locked messages between your own devices and keeps nothing.\n", {
+      return new Response("This is the messenger behind Konnekt, which connects Kultr on different devices. It passes locked messages between them and keeps nothing.\n", {
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       })
     }

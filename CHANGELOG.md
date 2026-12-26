@@ -119,7 +119,7 @@ only fixed.
 - **Private.** Your devices talk through Kultr's own messenger at Cloudflare.
   What they say is encrypted, so only your devices can read it; your music
   and your server's password never go through it. How it works, and what it
-  can't do, is in [docs/PLAY-ON-DEVICE.md](docs/PLAY-ON-DEVICE.md).
+  can't do, is in [docs/KONNEKT.md](docs/KONNEKT.md).
 - The button for Chromecast and AirPlay is now called **Cast to a TV or
   speaker**.
 

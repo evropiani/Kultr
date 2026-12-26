@@ -1,18 +1,19 @@
 /**
- * Play on device: the locks, against values Kultr for iOS and Android have to
+ * Konnekt: the locks, against values Kultr for iOS and Android have to
  * arrive at too (tests/connect-vectors.json is copied into both), and what
  * the devices say to each other.
  */
 import { createECDH, createHash } from 'node:crypto'
 import vectors from './connect-vectors.json'
 import {
+  addressOfCode,
   boxFor,
   checkAnswer,
   checkNumber,
   CODE_ALPHABET,
   commitment,
+  doorOfCode,
   fromBase64url,
-  linkOfCode,
   Lock,
   newCode,
   newKeyPair,
@@ -22,11 +23,12 @@ import {
   showCode,
   showNumber,
   toBase64url,
+  visitSecret,
   type Bytes,
   type KeyPair,
 } from '@/connect/crypto'
 import { Doorkeeper, QUESTIONS, stepAt, timely } from '@/connect/door'
-import { findSongs, placeOf, readMessage, refOf, songOf, windowOf, WINDOW, type SongRef } from '@/connect/protocol'
+import { findSongs, isVisiting, placeOf, readMessage, refOf, songOf, visitingSong, visitRefOf, windowOf, wireId, WINDOW, type SongRef } from '@/connect/protocol'
 import type { Song } from '@/api/types'
 
 let failures = 0
@@ -80,10 +82,18 @@ async function main() {
   const box = await boxFor('a', me.pub, { s: 'x', p: 'y' })
   assert('and one made here', JSON.stringify(await openBox('a', me, box.pub, box.box)) === '{"s":"x","p":"y"}')
 
-  const code = await linkOfCode(vectors.code)
+  const code = await doorOfCode(vectors.code)
   assert('a code opens the same door', code.room === vectors.codeRoom && toBase64url(code.linkKey) === vectors.codeLinkKey, `-> ${code.room} ${toBase64url(code.linkKey)}`)
   const fresh = newCode()
-  assert('codes read back however they are typed', readCode(` ${showCode(fresh).toLowerCase()} `) === fresh && readCode('K7QM-2XPD-9FT') === null && readCode('K7QM-2XPD-9FT0') === null)
+  assert('codes read back however they are typed', readCode(` ${showCode(fresh).toLowerCase()} `)?.code === fresh && readCode('K7QM-2XPD-9FT') === null && readCode('K7QM-2XPD-9FT0') === null)
+  const visitCode = newCode('visit')
+  assert('how long a code is says what it is for', readCode(fresh)?.kind === 'link' && readCode(showCode(visitCode))?.kind === 'visit')
+  assert('a QR code reads as its code', readCode(addressOfCode(visitCode))?.code === visitCode && readCode(`kultr://konnekt/${visitCode}`)?.code === visitCode && readCode('https://evropiani.com/') === null)
+  const door = await doorOfCode(vectors.visitCode, 'visit')
+  assert('a visit’s code opens the same door', door.room === vectors.visitRoom && toBase64url(door.linkKey) === vectors.visitLinkKey, `-> ${door.room} ${toBase64url(door.linkKey)}`)
+  const host = await keyPair('host')
+  const secrets = await Promise.all([visitSecret(asker, host.pub, asker.pub, host.pub, door.linkKey), visitSecret(host, asker.pub, asker.pub, host.pub, door.linkKey)])
+  assert('and both ends work out the same secret', secrets.every((one) => toBase64url(one) === vectors.visitSecret) && host.pub === vectors.hostPub, `-> ${host.pub} ${secrets.map(toBase64url).join(' ')}`)
   assert('from letters that can’t be mixed up', CODE_ALPHABET.length === 32 && !/[01IO]/.test(CODE_ALPHABET))
   const bytes = seed('any')
   assert('base64url goes both ways', toBase64url(fromBase64url(toBase64url(bytes))) === toBase64url(bytes))
@@ -116,6 +126,19 @@ async function main() {
   const full = song('5', 'T', 'A', { album: 'B', duration: 12.5, coverArt: 'c', albumId: 'al', artistId: 'ar', suffix: 'flac', kultrKarousel: true })
   assert('a song keeps its details on the way', JSON.stringify(songOf(refOf(full))) === JSON.stringify(songOf({ id: '5', t: 'T', a: 'A', al: 'B', d: 12.5, c: 'c', ai: 'al', ri: 'ar', sf: 'flac', k: true })))
 
+  console.log('\n== Songs on a visit ==')
+  const lent = visitRefOf(full, 'V')
+  assert('leave their cover and artist at home', lent.c === undefined && lent.ri === undefined && lent.ai === 'al' && lent.v === undefined)
+  const address = 'share/s/aa.bb.cc'
+  const guest = visitingSong({ ...lent, u: 'aa.bb.cc' }, 'V', 'https://music.example/nd/share/s/')
+  assert('get an id of their own there', isVisiting(guest.id) && guest.id !== '5' && wireId(guest, 'V') === '5' && wireId(guest, 'W') === guest.id && wireId(full, 'V') === '5')
+  assert('and an address', guest.kultrVisit?.link === `https://music.example/nd/${address}` && guest.kultrVisit.album === 'al' && !guest.coverArt)
+  assert('but no other address than a shared song’s', ['https://music.example/admin', 'javascript:1', `ftp://x/${address}`, `https://x/${address}?a=b`].every((u) => visitingSong({ ...lent, u }, 'V').kultrVisit?.link === undefined))
+  const back = visitRefOf(guest, 'V')
+  assert('and go back as what they are', back.id === '5' && back.v === true && visitRefOf(guest, 'W').v === undefined)
+  assert('nobody takes one for a song of this library', (await find([refOf(guest)], true)) === '')
+  assert('Apple Lossless says so', visitRefOf(song('6', 'T', 'A', { suffix: 'm4a', bitRate: 900 }), 'V').sf === 'alac' && visitRefOf(song('6', 'T', 'A', { suffix: 'm4a', bitRate: 256 }), 'V').sf === 'm4a')
+
   console.log('\n== Long queues and orders ==')
   assert('a short queue travels whole', JSON.stringify(windowOf(20, 3)) === '{"from":0,"to":20}')
   const middle = windowOf(3000, 1500)
@@ -137,6 +160,9 @@ async function main() {
     { ...at, k: 'ask', q: key, pub: 'p', r: 'B'.repeat(22), t: 5 },
     { ...base, k: 'check', to: 'i', q: key, a: key, t: 5 },
   ]
+  const pub = 'B'.repeat(87)
+  const visit = [{ ...at, k: 'knock', pub }, { ...at, k: 'welcome', to: pub, pub }, { ...base, k: 'bye' }, { ...base, k: 'nap' }, { ...base, k: 'art', id: '1' }, { ...base, k: 'pic', id: '1' }, { ...base, k: 'rtc', to: 'x', c: '1', o: 'sdp' }, { ...base, k: 'cmd', to: 'y', c: 1, do: 'give' }]
+  assert('what is said on a visit', visit.every((step) => readMessage(step) !== null))
   assert('the steps of being let in', steps.every((step) => readMessage(step) !== null))
   const wrong = [{ ...at, k: 'ask' }, { ...at, k: 'ask', q: 'short' }, { ...at, k: 'ask', q: key, pub: 'p' }, { ...base, k: 'check', to: 'i', q: key, a: 'x', t: 5 }, { ...base, k: 'allow', to: 'i', pub: 'p', box: 'b' }]
   assert('and what isn’t one', wrong.every((step) => readMessage(step) === null))

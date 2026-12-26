@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import type { Album, Song } from '@/api/types'
+import { isForeign, type Album, type Song } from '@/api/types'
 import { maybeClient } from '@/api/subsonic'
 import { deleteAnalyses } from '@/db'
 import { isLocalId, localBlob, localLocation } from '@/local/files'
@@ -150,7 +150,7 @@ export const songExtension = (song: Song) => (song.suffix || extensionOf(song.pa
 /** Whether the Edit entries show for `song`: music on this computer, or any song for a server admin, and only in the desktop app. */
 export function canEditSong(song: Song, admins = useEditing.getState().admins): boolean {
   if (!editingBridge()) return false
-  if (song.kultrStreamUrl || song.isVideo) return false
+  if (isForeign(song) || song.isVideo) return false
   const ext = songExtension(song)
   if (ext && !EDITABLE_EXTENSIONS.includes(ext)) return false
   if (isLocalId(song.id)) return true

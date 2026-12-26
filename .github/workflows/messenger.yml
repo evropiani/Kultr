@@ -1,6 +1,6 @@
 name: Messenger
 
-# Tests the messenger behind Play on device (relay/) and, on main, puts it
+# Tests the messenger behind Konnekt (relay/) and, on main, puts it
 # online at Cloudflare. Needs two repository secrets: CLOUDFLARE_API_TOKEN
 # (made from the "Edit Cloudflare Workers" template) and CLOUDFLARE_ACCOUNT_ID.
 

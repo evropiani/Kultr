@@ -13,8 +13,8 @@ import {
   checkAnswer,
   checkNumber,
   commitment,
+  doorOfCode,
   fromBase64url,
-  linkOfCode,
   Lock,
   newCode,
   newKeyPair,
@@ -26,14 +26,18 @@ import {
   type KeyPair,
 } from './crypto'
 import { Doorkeeper, stepAt, timely, WAITING } from './door'
+import { heardCover, sendCover } from './covers'
 import {
   findSongs,
+  isVisiting,
   placeOf,
   PROTOCOL,
   readMessage,
   refOf,
   songOf,
+  visitingSong,
   windowOf,
+  wireId,
   type Allow,
   type Ask,
   type Check,
@@ -49,16 +53,24 @@ import {
   type QueueMessage,
   type SongRef,
 } from './protocol'
+import { offerSongs, reach, refFor, tidyLinks } from './music'
 import { remote, type RemotePlayer } from './remote'
 import { findLinks, writeLink, type ServerLink } from './serverLink'
 import { Line } from './socket'
+import { endVisit, hideVisitCode, leaveVisits, resumeVisits, visitHere, visitLost, visits, type SavedVisit, type Visit, type VisitShown } from './visits'
+import { onSystemVolume, setSystemVolume, systemVolume, watchSystemVolume } from './volume'
 
 /**
- * Play on device: this Kultr, the others linked with it, and what they do
+ * Konnekt: this Kultr, the others linked with it, and what they do
  * for each other. Every Kultr is both ends at once: it plays what another
  * one asks for, and can be the remote control for another.
  *
- * How it works is in docs/PLAY-ON-DEVICE.md.
+ * The person's own devices are a group and share one room. A device of
+ * somebody else is a visit (visits.ts) and has a room for the two of them.
+ * What is said in either is the same; only the music travels differently
+ * (music.ts), because a visitor can't sign in to this library.
+ *
+ * How it works is in docs/KONNEKT.md.
  */
 
 export type Phase =
@@ -79,7 +91,10 @@ export type Phase =
   | 'ready'
 
 export interface Device {
+  /** The device's own, or the visit's for one that isn't the person's. */
   id: string
+  /** The visit it is here on, or null for one of the person's own. */
+  visit: string | null
   name: string
   os: DeviceOs
   /** Its connection at the messenger. */
@@ -100,7 +115,7 @@ export interface JoinRequest {
   number: string
 }
 
-interface Known {
+export interface Known {
   id: string
   name: string
   os: DeviceOs
@@ -119,6 +134,9 @@ interface Saved {
   enabled: boolean
   groups: Record<string, Group>
   known: Record<string, Known[]>
+  visits: SavedVisit[]
+  /** Share links on a server that couldn't be deleted yet, by profile. */
+  oldLinks: Record<string, string[]>
 }
 
 interface DevicesState {
@@ -137,6 +155,12 @@ interface DevicesState {
   known: Known[]
   requests: JoinRequest[]
   code: string | null
+  /** Devices that aren't the person's own, connected with a code for a while. */
+  visits: VisitShown[]
+  /** The code this device shows for one of them. */
+  visitCode: string | null
+  /** A code was typed in, and the device that shows it hasn't answered yet. */
+  knocking: boolean
   /** The device this Kultr is the remote control for. */
   controlling: string | null
   volume: number | null
@@ -158,7 +182,7 @@ const GRACE_MS = 15_000
 const desktop = (): { platform?: string; hostname?: string } | null =>
   (window as unknown as { kultrDesktop?: { platform?: string; hostname?: string } }).kultrDesktop ?? null
 
-const thisOs = (): DeviceOs => (desktop() ? 'desktop' : 'web')
+export const thisOs = (): DeviceOs => (desktop() ? 'desktop' : 'web')
 
 /** "Firefox on Windows", or the computer's own name in the desktop app. */
 function defaultName(): string {
@@ -182,7 +206,7 @@ function defaultName(): string {
 }
 
 function readSaved(): Saved {
-  const fresh: Saved = { id: toBase64url(randomBytes(12)), name: '', enabled: false, groups: {}, known: {} }
+  const fresh: Saved = { id: toBase64url(randomBytes(12)), name: '', enabled: false, groups: {}, known: {}, visits: [], oldLinks: {} }
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as Partial<Saved> | null
     return saved?.id ? { ...fresh, ...saved } : fresh
@@ -191,9 +215,9 @@ function readSaved(): Saved {
   }
 }
 
-const saved = readSaved()
+export const saved = readSaved()
 
-function save(): void {
+export function save(): void {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(saved))
   } catch {
@@ -213,6 +237,9 @@ export const useDevices = create<DevicesState>(() => ({
   known: [],
   requests: [],
   code: null,
+  visits: [],
+  visitCode: null,
+  knocking: false,
   controlling: null,
   volume: null,
   karousel: false,
@@ -222,7 +249,7 @@ export const useDevices = create<DevicesState>(() => ({
 
 const show = useDevices.setState
 const now = useDevices.getState
-const toast = (message: string, kind: 'info' | 'success' | 'warning' | 'error' = 'info') => useToast.getState().show(message, kind)
+export const toast = (message: string, kind: 'info' | 'success' | 'warning' | 'error' = 'info') => useToast.getState().show(message, kind)
 
 // ------------------------------------------------------------- connection --
 
@@ -233,37 +260,52 @@ let line: Line | null = null
 let retry = 0
 let releaseTab: (() => void) | null = null
 
-/** What this device is in the group: a new one for every connection. */
-interface Me {
+/** What this device is in a room: a new one for every connection. */
+export interface Me {
+  line: Line
   session: string
   count: number
   keys: KeyPair
   lock: Lock
-  link: Lock
+  /** For being asked at the door, which only the group's room has. */
+  link: Lock | null
   /** The last number heard from each session, so nothing counts twice. */
   heard: Map<string, number>
+  /** Connections that show this device's queue and want to hear of changes. */
+  watchers: Set<string>
+  visit: Visit | null
+  /** A newer one took its place, or it left. */
+  over: boolean
 }
 let me: Me | null = null
 let group: Group | null = null
+
+/** This device in every room it is in right now. */
+const rooms = (): Me[] => [me, ...[...visits.values()].map((visit) => visit.me)].filter((one): one is Me => one !== null)
+
+/** This device in the room where `device` is. */
+const roomWith = (device: Device): Me | null => (device.visit === null ? me : (visits.get(device.visit)?.me ?? null))
 
 /** Sealing and opening take a moment; one after the other keeps the order. */
 let outbox: Promise<unknown> = Promise.resolve()
 let inbox: Promise<unknown> = Promise.resolve()
 
 /** Without the envelope's own parts, which `say` fills in. */
-type Unsent<T> = T extends unknown ? Omit<T, 's' | 'n'> : never
+export type Unsent<T> = T extends unknown ? Omit<T, 's' | 'n'> : never
 
-function say(message: Unsent<GroupMessage>, to?: string): void {
-  const sender = me
-  const through = line
-  if (!sender || !through) return
+export function say(message: Unsent<GroupMessage>, to: string | undefined, sender: Me | null): Promise<unknown> {
+  if (!sender || sender.over) return outbox
   outbox = outbox
     .then(async () => {
       const sealed = await sender.lock.seal({ ...message, s: sender.session, n: ++sender.count })
-      if (sender === me) through.send(sealed, to)
+      if (!sender.over) sender.line.send(sealed, to)
     })
     .catch((err) => console.warn('[kultr] could not send to the other devices', err))
+  return outbox
 }
+
+/** To one device, wherever it is. */
+export const sayTo = (device: Device, message: Unsent<GroupMessage>): Promise<unknown> => say(message, device.connection, roomWith(device))
 
 /** A library that was removed takes its links along. */
 function forgetOldProfiles(profiles: ServerProfile[]): void {
@@ -276,39 +318,86 @@ function forgetOldProfiles(profiles: ServerProfile[]): void {
   save()
 }
 
+/** The switch: goes up with every change, so what was under way for the old one can tell. */
+let power = 0
+let on = false
+/** This tab is the device, and may connect. */
+let awake = false
+export const isAwake = (): boolean => awake
+
 /** Starts, stops or starts over, to match the switch and the library in use. */
 export function refreshConnection(): void {
+  forgetOldProfiles(useAuth.getState().profiles)
+  if (saved.enabled !== on) {
+    on = saved.enabled
+    power++
+    if (on) void wake(power)
+    else sleep()
+  } else if (awake) refreshGroup()
+}
+
+async function wake(mine: number): Promise<void> {
+  if (!canEncrypt()) {
+    show({ phase: 'insecure' })
+    return
+  }
+  if (!(await takeTab(mine))) return
+  awake = true
+  show({ phase: 'off' })
+  watchSystemVolume(true)
+  refreshGroup()
+  resumeVisits()
+}
+
+function sleep(): void {
+  awake = false
+  stop()
+  hideVisitCode()
+  profile = null
+  watchSystemVolume(false)
+  releaseTab?.()
+  releaseTab = null
+}
+
+/** The person's own devices, which come with the library in use. */
+function refreshGroup(): void {
   const auth = useAuth.getState()
-  forgetOldProfiles(auth.profiles)
-  const wanted = saved.enabled && auth.status === 'connected' ? auth.activeProfile() : null
+  const wanted = auth.status === 'connected' ? auth.activeProfile() : null
   if (wanted?.id === profile?.id && (wanted !== null) === (now().phase !== 'off')) return
   stop()
   profile = wanted
-  if (wanted) void start()
+  if (!wanted) return
+  void tidyLinks()
+  show({ phase: 'connecting' })
+  void find(turn)
+}
+
+function leaveGroup(): void {
+  if (me) me.over = true
+  me = null
+  line?.close()
+  line = null
+  group = null
 }
 
 function stop(): void {
   turn++
   window.clearTimeout(retry)
-  if (remote.player) letGo()
+  if (remote.player && !controlledVisit()) letGo()
   hideCode()
-  line?.close()
-  line = null
-  me = null
-  group = null
+  leaveGroup()
   offered = null
-  watchers.clear()
-  releaseTab?.()
-  releaseTab = null
-  show({ phase: 'off', number: null, company: false, unanswered: false, devices: [], known: [], requests: [], busy: null })
+  show((state) => ({ phase: 'off', number: null, company: false, unanswered: false, devices: visitorsOnly(state.devices), known: [], requests: [], busy: null }))
 }
+
+const visitorsOnly = (devices: Device[]): Device[] => devices.filter((device) => device.visit !== null)
 
 /** Two tabs of one browser would be one device twice: the first one has it, the next takes over when it closes. */
 async function takeTab(mine: number): Promise<boolean> {
   if (!navigator.locks) return true
   const got = await new Promise<boolean>((resolve) => {
     void navigator.locks.request('kultr.devices', { ifAvailable: true }, (lock) => {
-      if (!lock || mine !== turn) {
+      if (!lock || mine !== power) {
         resolve(Boolean(lock))
         return
       }
@@ -318,12 +407,12 @@ async function takeTab(mine: number): Promise<boolean> {
       })
     })
   })
-  if (got) return mine === turn
-  if (mine !== turn) return false
+  if (got) return mine === power
+  if (mine !== power) return false
   show({ phase: 'elsewhere' })
   await new Promise<void>((resolve) => {
     void navigator.locks.request('kultr.devices', () => {
-      if (mine !== turn) {
+      if (mine !== power) {
         resolve()
         return
       }
@@ -333,19 +422,7 @@ async function takeTab(mine: number): Promise<boolean> {
       })
     })
   })
-  return mine === turn
-}
-
-async function start(): Promise<void> {
-  const mine = turn
-  if (!canEncrypt()) {
-    show({ phase: 'insecure' })
-    return
-  }
-  show({ phase: 'connecting' })
-  if (!(await takeTab(mine))) return
-  show({ phase: 'connecting' })
-  await find(mine)
+  return mine === power
 }
 
 /** Works out which group this device is in, or has to ask. */
@@ -427,23 +504,22 @@ async function meet(with_: Group, mine: number): Promise<void> {
   const link = await Lock.link(room, fromBase64url(with_.link))
   if (mine !== turn) return
   line?.close()
+  if (me) me.over = true
+  me = null
   closeRequests([...doors.keys()])
-  show({ phase: 'connecting', number: null, unanswered: false, devices: [], requests: [] })
-  line = new Line(room, {
+  show((state) => ({ phase: 'connecting', number: null, unanswered: false, devices: visitorsOnly(state.devices), requests: [] }))
+  const through: Line = new Line(room, {
     open: () => {
-      // A new session each time: what was said to the last one is void.
-      me = { session: toBase64url(randomBytes(9)), count: 0, keys, lock, link, heard: new Map() }
-      watchers.clear()
-      watching = false
+      if (me) me.over = true
+      me = newMe(through, keys, lock, link, null)
+      if (!controlledVisit()) watching = false
       show({ phase: 'ready' })
       lookAround()
-      shareState(true)
+      shareState(true, undefined, me)
     },
-    message: (from, sealed) => {
-      inbox = inbox.then(() => receive(from, sealed)).catch((err) => console.warn('[kultr] a message from another device failed', err))
-    },
+    message: hear(() => me),
     left: (connection) => {
-      watchers.delete(connection)
+      me?.watchers.delete(connection)
       forgetRequests(connection)
       gone(connection)
     },
@@ -451,19 +527,83 @@ async function meet(with_: Group, mine: number): Promise<void> {
       if (now().phase === 'ready') show({ phase: 'offline' })
     },
   })
+  line = through
 }
 
-function greet(askBack: boolean, to?: string): void {
-  if (!me) return
-  say({ k: 'hello', v: PROTOCOL, id: saved.id, name: now().name, os: thisOs(), pub: me.keys.pub, lib: group?.account ? 'n' : '', ...(askBack ? { ask: true } : {}) }, to)
+/** A new session each time: what was said to the last one is void. */
+const newMe = (through: Line, keys: KeyPair, lock: Lock, link: Lock | null, visit: Visit | null): Me => ({
+  line: through,
+  session: toBase64url(randomBytes(9)),
+  count: 0,
+  keys,
+  lock,
+  link,
+  heard: new Map(),
+  watchers: new Set(),
+  visit,
+  over: false,
+})
+
+const hear = (reader: () => Me | null) => (from: string, sealed: string) => {
+  inbox = inbox.then(() => receive(from, sealed, reader())).catch((err) => console.warn('[kultr] a message from another device failed', err))
+}
+
+/** Joins the room of a visit; the visit keeps itself up from here. */
+export async function joinVisit(visit: Visit): Promise<void> {
+  const secret = fromBase64url(visit.secret)
+  const [lock, room, keys] = await Promise.all([Lock.group(secret), roomOf(secret), newKeyPair()])
+  if (visits.get(visit.id) !== visit) return
+  const through: Line = new Line(room, {
+    open: () => {
+      if (visit.me) visit.me.over = true
+      visit.me = newMe(through, keys, lock, null, visit)
+      if (now().controlling === visit.id) watching = false
+      greet(true, undefined, visit.me)
+      shareState(true, undefined, visit.me)
+      // Nobody there, or somebody whose phone froze and who won't answer.
+      visitLost(visit)
+    },
+    message: hear(() => visit.me),
+    left: (connection) => {
+      visit.me?.watchers.delete(connection)
+      gone(connection)
+      if (visit.connection === connection) visitLost(visit)
+    },
+    down: () => {
+      const device = now().devices.find((entry) => entry.visit === visit.id)
+      if (device) gone(device.connection)
+      visitLost(visit)
+    },
+  })
+  visit.line = through
+}
+
+/** Leaves it for good: the visit is over. */
+export function leaveVisit(visit: Visit): void {
+  if (now().controlling === visit.id) letGo()
+  show((state) => ({ devices: state.devices.filter((device) => device.visit !== visit.id), busy: state.busy === visit.id ? null : state.busy }))
+  usePlayer.getState().dropVisit(visit.id)
+  if (!aside) return
+  // This device's own queue, which is out of sight right now.
+  const stays = (song: Song) => song.kultrVisit?.visit !== visit.id
+  const index = Math.max(0, aside.queue.slice(0, aside.index).filter(stays).length)
+  const queue = aside.queue.filter(stays)
+  aside = { ...aside, queue, unshuffled: aside.unshuffled?.filter(stays) ?? null, index: queue.length ? Math.min(index, queue.length - 1) : -1 }
+}
+
+function greet(askBack: boolean, to: string | undefined, who: Me | null): void {
+  if (!who) return
+  const lib = !who.visit && group?.account ? 'n' : ''
+  void say({ k: 'hello', v: PROTOCOL, id: saved.id, name: now().name, os: thisOs(), pub: who.keys.pub, lib, ...(askBack ? { ask: true } : {}) }, to, who)
 }
 
 /** Asks who is there, and lets go of those who don't answer: a phone iOS froze still looks connected. */
 export function lookAround(): void {
-  if (now().phase !== 'ready') return
+  const open = rooms()
+  if (!open.length) return
   const before = new Map(now().devices.map((device) => [device.id, device.session]))
   const look = ++looks
-  greet(true)
+  for (const one of open) greet(true, undefined, one)
   window.setTimeout(() => {
     for (const [id, session] of before) {
       const device = now().devices.find((entry) => entry.id === id)
@@ -475,25 +615,25 @@ export function lookAround(): void {
 let looks = 0
 const answered = new Map<string, number>()
 
-async function receive(from: string, sealed: string): Promise<void> {
-  const reader = me
-  if (!reader) return
-  if (reader.link.fits(sealed)) {
+async function receive(from: string, sealed: string, reader: Me | null): Promise<void> {
+  if (!reader || reader.over) return
+  const { visit } = reader
+  if (reader.link?.fits(sealed)) {
     const message = readMessage<LinkMessage>(await reader.link.open(sealed))
-    if (message && reader === me) await heardAtTheDoor(from, message, { line: line!, lock: reader.link, keeper })
+    if (message && reader === me) await heardAtTheDoor(from, message, { line: reader.line, lock: reader.link, keeper })
     return
   }
   const message = readMessage<GroupMessage>(await reader.lock.open(sealed))
-  if (!message || reader !== me) return
+  if (!message || reader.over) return
   if (message.n <= (reader.heard.get(message.s) ?? 0)) return
   reader.heard.set(message.s, message.n)
 
   if (message.k === 'hello') {
     if (message.id === saved.id) return
-    heardHello(from, message)
+    heardHello(from, message, reader)
     if (message.ask) {
-      greet(false, from)
-      shareState(true, from)
+      greet(false, from, reader)
+      shareState(true, from, reader)
     }
     return
   }
@@ -509,10 +649,10 @@ async function receive(from: string, sealed: string): Promise<void> {
       break
     case 'watch':
       if (message.on) {
-        watchers.add(from)
-        shareQueue(from)
-        shareState(true, from)
-      } else watchers.delete(from)
+        reader.watchers.add(from)
+        shareQueue(from, reader)
+        shareState(true, from, reader)
+      } else reader.watchers.delete(from)
       break
     case 'cmd':
       if (message.to === reader.session) void obey(message, device)
@@ -524,10 +664,25 @@ async function receive(from: string, sealed: string): Promise<void> {
       }
       break
     case 'moved':
-      if (message.to === saved.id) await moveOn(message.pub, message.box, reader)
+      if (!visit && message.to === saved.id) await moveOn(message.pub, message.box, reader)
       break
     case 'removed':
-      if (message.to === saved.id) wasRemoved()
+      if (!visit && message.to === saved.id) wasRemoved()
+      break
+    case 'bye':
+      if (visit) endVisit(visit, 'there')
+      break
+    case 'nap':
+      if (visit) visit.asleep = true
+      break
+    case 'art':
+      if (visit) void sendCover(visit, device, message.id)
+      break
+    case 'pic':
+      if (visit) heardCover(visit, message)
+      break
+    case 'rtc':
+      if (visit && message.to === reader.session) visit.music.heard(message)
       break
   }
 }
@@ -536,28 +691,36 @@ function patchDevice(id: string, patch: Partial<Device>): void {
   show((state) => ({ devices: state.devices.map((device) => (device.id === id ? { ...device, ...patch } : device)) }))
 }
 
-function heardHello(connection: string, hello: Hello): void {
-  answered.set(hello.id, looks)
-  const old = now().devices.find((device) => device.id === hello.id)
+function heardHello(connection: string, hello: Hello, reader: Me): void {
+  const { visit } = reader
+  if (visit) {
+    // The code let in one device, and only that one.
+    if (hello.id !== visit.peer.id) return
+    visitHere(visit, connection, hello)
+  }
+  const id = visit?.id ?? hello.id
+  answered.set(id, looks)
+  const old = now().devices.find((device) => device.id === id)
   const device: Device = {
-    id: hello.id,
+    id,
+    visit: visit?.id ?? null,
     name: hello.name.slice(0, 60),
     os: hello.os,
     connection,
     session: hello.s,
     pub: hello.pub,
-    sameLibrary: hello.lib === 'n' && Boolean(group?.account),
+    sameLibrary: !visit && hello.lib === 'n' && Boolean(group?.account),
     state: old?.session === hello.s ? old.state : null,
   }
   show((state) => ({
     devices: [...state.devices.filter((entry) => entry.id !== device.id), device].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
   }))
-  remember({ id: device.id, name: device.name, os: device.os })
+  if (!visit) remember({ id: device.id, name: device.name, os: device.os })
   // Back after a dropout, while this Kultr is its remote control.
   if (now().controlling === device.id && (!watching || old?.session !== hello.s)) {
     window.clearTimeout(graceTimer)
     watching = true
-    say({ k: 'watch', on: true }, connection)
+    void say({ k: 'watch', on: true }, connection, reader)
   }
 }
 
@@ -578,7 +741,9 @@ function gone(connection: string): void {
   const device = now().devices.find((entry) => entry.connection === connection)
   if (!device) return
   show((state) => ({ devices: state.devices.filter((entry) => entry.connection !== connection) }))
-  if (now().controlling !== device.id) return
+  // A visit lasts a while longer than this, and ends for both at once.
+  if (device.visit) visitLost(visits.get(device.visit))
+  if (now().controlling !== device.id || device.visit) return
   // It may only have changed networks.
   window.clearTimeout(graceTimer)
   graceTimer = window.setTimeout(() => {
@@ -608,10 +773,8 @@ async function ask(room: string, linkKey: Bytes, account: boolean, mine: number)
   const r = randomBytes(16)
   const q = await commitment(keys.pub, r)
   if (mine !== turn) return
-  line?.close()
-  me = null
-  group = null
-  show({ phase: 'asking', number: null, company: false, unanswered: false, devices: [], requests: [] })
+  leaveGroup()
+  show((state) => ({ phase: 'asking', number: null, company: false, unanswered: false, devices: visitorsOnly(state.devices), requests: [] }))
   const session = toBase64url(randomBytes(9))
   let count = 0
   let checked: { t: number; a: Bytes; at: number } | null = null
@@ -649,7 +812,7 @@ async function ask(room: string, linkKey: Bytes, account: boolean, mine: number)
         .then(async () => {
           const message = readMessage<LinkMessage>(await lock.open(sealed))
           if (!message || mine !== turn || through !== line || now().phase !== 'asking') return
-          if (message.k === 'ask' || message.to !== saved.id || message.q !== q) return
+          if (message.k === 'ask' || message.k === 'knock' || message.k === 'welcome' || message.to !== saved.id || message.q !== q) return
           if (message.k === 'check') {
             // The first answer counts: another one can't change the number.
             if (checked) return
@@ -694,7 +857,7 @@ async function ask(room: string, linkKey: Bytes, account: boolean, mine: number)
 
 let offered: { group: Group; turn: number } | null = null
 
-const linked = () => toast(t('This device is linked. Your devices are under “Play on device”.'), 'success')
+const linked = () => toast(t('This device is linked. Your devices are under Konnekt.'), 'success')
 
 /** The answer to "Did you just allow this device?" */
 export async function confirmLink(yes: boolean): Promise<void> {
@@ -727,7 +890,7 @@ function closeRequests(questions: string[]): void {
 }
 
 async function heardAtTheDoor(from: string, message: LinkMessage, door: Door): Promise<void> {
-  if (message.k === 'check') return
+  if (message.k === 'check' || message.k === 'knock' || message.k === 'welcome') return
   if (message.k !== 'ask') {
     // Answered on another device.
     if (doors.get(message.q)?.id === message.to) closeRequests([message.q])
@@ -737,7 +900,7 @@ async function heardAtTheDoor(from: string, message: LinkMessage, door: Door): P
   const { q } = message
   if (!q) {
     // Up to 1.18, a device in between could have made the numbers match.
-    if (performance.now() - oldKultrAt > 10 * 60_000) toast(t('“%@” wants to be linked for “Play on device”, but its Kultr is too old. Update it first.', message.name.slice(0, 60)), 'warning')
+    if (performance.now() - oldKultrAt > 10 * 60_000) toast(t('“%@” wants to be linked for Konnekt, but its Kultr is too old. Update it first.', message.name.slice(0, 60)), 'warning')
     oldKultrAt = performance.now()
     return
   }
@@ -797,7 +960,7 @@ export async function showCode(): Promise<void> {
   if (mine !== turn) return
   const code = newCode()
   show({ code })
-  const { room, linkKey } = await linkOfCode(code)
+  const { room, linkKey } = await doorOfCode(code)
   const lock = await Lock.link(room, linkKey)
   if (mine !== turn || now().code !== code) return
   const codeKeeper = new Doorkeeper()
@@ -828,19 +991,24 @@ export function hideCode(): void {
 
 /** Asks the device that shows `code` to link this one. */
 export async function enterCode(code: string): Promise<void> {
+  // Typing in a code says it all: the switch goes on with it.
+  if (!saved.enabled) setEnabled(true)
+  for (let i = 0; i < 20 && !profile; i++) await new Promise((resolve) => window.setTimeout(resolve, 100))
   if (!profile) return
   const mine = ++turn
   window.clearTimeout(retry)
-  if (remote.player) letGo()
+  if (remote.player && !controlledVisit()) letGo()
   hideCode()
   show({ phase: 'connecting' })
-  const { room, linkKey } = await linkOfCode(code)
+  const { room, linkKey } = await doorOfCode(code)
   if (mine === turn) await ask(room, linkKey, false, mine)
 }
 
 // ------------------------------------------------------------- the switch --
 
 export function setEnabled(enabled: boolean): void {
+  // Switched off, this device is nobody's: the visits end too.
+  if (!enabled) for (const visit of [...visits.values()]) endVisit(visit, 'here')
   saved.enabled = enabled
   save()
   show({ enabled })
@@ -851,15 +1019,14 @@ export function rename(name: string): void {
   saved.name = name.trim().slice(0, 60)
   save()
   show({ name: saved.name || defaultName() })
-  greet(false)
+  for (const one of rooms()) greet(false, undefined, one)
 }
 
 /** From "waiting to be let in" or "not allowed": asks again, or goes back to the group it had. */
 export function askAgain(): void {
   const mine = ++turn
   window.clearTimeout(retry)
-  line?.close()
-  line = null
+  leaveGroup()
   show({ phase: 'connecting' })
   void find(mine)
 }
@@ -869,8 +1036,7 @@ export async function startOver(): Promise<void> {
   const client = maybeClient()
   if (!client || !profile || isLocalProfile(profile)) return
   const mine = ++turn
-  line?.close()
-  line = null
+  leaveGroup()
   show({ phase: 'connecting' })
   try {
     for (const link of await findLinks(client)) await client.deletePlaylist(link.playlistId)
@@ -915,10 +1081,10 @@ export async function removeDevice(id: string): Promise<void> {
   // Another library was picked meanwhile, or the switch turned off.
   if (mine !== turn || group !== was) return
   if (now().controlling === id) letGo()
-  const others = now().devices
+  const others = now().devices.filter((device) => device.visit === null)
   for (const device of others) {
-    if (device.id === id) say({ k: 'removed', to: id }, device.connection)
-    else say({ k: 'moved', to: device.id, ...(await boxFor(device.id, device.pub, { s: next.secret, p: next.link })) }, device.connection)
+    if (device.id === id) void sayTo(device, { k: 'removed', to: id })
+    else void sayTo(device, { k: 'moved', to: device.id, ...(await boxFor(device.id, device.pub, { s: next.secret, p: next.link })) })
   }
   await outbox
   const then = ++turn
@@ -944,18 +1110,15 @@ function wasRemoved(): void {
     delete saved.known[profile.id]
   }
   setEnabled(false)
-  toast(t('This device was removed from “Play on device”.'), 'warning')
+  toast(t('This device was removed from Konnekt.'), 'warning')
 }
 
 // ----------------------------------------------- playing for other devices --
 
-/** Connections that show this device's queue and want to hear of changes. */
-const watchers = new Set<string>()
-
 const toMs = (seconds: number): number => Math.max(0, Math.round((Number.isFinite(seconds) ? seconds : 0) * 1000))
 
 /** What this device itself is doing. As a remote control, its own music is paused and out of sight. */
-function ownState(): Unsent<DeviceState> {
+function ownState(visit: Visit | null = null): Unsent<DeviceState> {
   const player = aside ?? usePlayer.getState()
   const settings = useSettings.getState()
   const song = player.queue[player.index] ?? null
@@ -967,12 +1130,13 @@ function ownState(): Unsent<DeviceState> {
     total: player.queue.length,
     pos: toMs(aside ? aside.position : playbackTime()),
     dur: toMs((aside ? 0 : usePlayer.getState().duration) || song?.duration || 0),
-    vol: Math.round((settings.muted ? 0 : settings.volume) * 100),
+    // The computer's own volume where Kultr can get at it, else Kultr's.
+    vol: systemVolume() ?? Math.round((settings.muted ? 0 : settings.volume) * 100),
     shuffle: player.shuffle,
     karousel: settings.injektAutoQueue,
     repeat: player.repeat,
     src: player.source,
-    song: song ? refOf(song) : null,
+    song: song ? refFor(song, visit) : null,
   }
 }
 
@@ -982,21 +1146,22 @@ let shareTimer = 0
 const signatureOf = (state: Unsent<DeviceState>): string =>
   JSON.stringify([state.p, state.i, state.total, state.vol, state.shuffle, state.karousel, state.repeat, state.src, state.song?.id, Math.round(state.dur / 1000)])
 
-/** Tells the others what is playing here, when that changed or `always`. */
-function shareState(always: boolean, to?: string): void {
-  if (!me) return
+/** Tells the others what is playing here, when that changed or `always`: everyone, one room, or one device in it. */
+function shareState(always: boolean, to?: string, who?: Me | null): void {
+  const audience = who ? [who] : rooms()
+  if (!audience.length) return
   const state = ownState()
   if (!always && shared) {
     // The others run the clock themselves; only a jump is news.
     const expected = shared.pos + (state.p === 'playing' ? performance.now() - shared.at : 0)
     if (signatureOf(state) === shared.signature && Math.abs(expected - state.pos) < 1_500) return
   }
-  if (!to) shared = { signature: signatureOf(state), pos: state.pos, at: performance.now() }
-  say(state, to)
+  if (!to && !who) shared = { signature: signatureOf(state), pos: state.pos, at: performance.now() }
+  for (const one of audience) void say(one.visit ? ownState(one.visit) : state, to, one)
 }
 
-function shareSoon(): void {
-  if (shareTimer || !me) return
+export function shareSoon(): void {
+  if (shareTimer || !rooms().length) return
   shareTimer = window.setTimeout(() => {
     shareTimer = 0
     shareState(false)
@@ -1005,15 +1170,23 @@ function shareSoon(): void {
 
 let queueTimer = 0
 
-function shareQueue(to?: string): void {
+/** The queue, for one device that asked or for everyone who shows it. */
+function shareQueue(to?: string, who?: Me): void {
   const player = aside ?? usePlayer.getState()
   const { from, to: end } = windowOf(player.queue.length, player.index)
-  const message: Unsent<QueueMessage> = { k: 'queue', from, total: player.queue.length, i: player.index, songs: player.queue.slice(from, end).map(refOf) }
-  for (const watcher of to ? [to] : watchers) say(message, watcher)
+  for (const one of who ? [who] : rooms()) {
+    const listeners = to ? [to] : [...one.watchers]
+    if (!listeners.length) continue
+    const songs = player.queue.slice(from, end).map((song) => refFor(song, one.visit))
+    const message: Unsent<QueueMessage> = { k: 'queue', from, total: player.queue.length, i: player.index, songs }
+    for (const listener of listeners) void say(message, listener, one)
+  }
 }
 
+const watched = (): boolean => rooms().some((one) => one.watchers.size > 0)
+
 function shareQueueSoon(): void {
-  if (queueTimer || !watchers.size) return
+  if (queueTimer || !watched()) return
   queueTimer = window.setTimeout(() => {
     queueTimer = 0
     shareQueue()
@@ -1024,7 +1197,7 @@ function shareQueueSoon(): void {
 const silenced = (): boolean => thisOs() === 'web' && navigator.userActivation?.hasBeenActive === false
 
 async function obey(command: Command, from: Device): Promise<void> {
-  const finish = (result: Pick<Done, 'ok' | 'missing' | 'why'>) => say({ k: 'done', to: command.s, c: command.c, ...result }, from.connection)
+  const finish = (result: Pick<Done, 'ok' | 'missing' | 'why'>) => void sayTo(from, { k: 'done', to: command.s, c: command.c, ...result })
   // Two devices can't be each other's remote control: this one plays now.
   if (remote.player) letGo()
   try {
@@ -1054,9 +1227,16 @@ async function obey(command: Command, from: Device): Promise<void> {
       case 'seek':
         player.seek(command.pos / 1000)
         break
-      case 'volume':
-        player.setVolume(Math.min(1, Math.max(0, command.vol / 100)))
+      case 'volume': {
+        const vol = Math.min(100, Math.max(0, command.vol))
+        if (!(await setSystemVolume(vol))) player.setVolume(vol / 100)
         break
+      }
+      case 'give':
+        // It wants to hear here what plays there: the same as picking it from here.
+        finish({ ok: true })
+        await playOn(from.id)
+        return
       case 'shuffle':
         player.cycleShuffle()
         break
@@ -1069,7 +1249,7 @@ async function obey(command: Command, from: Device): Promise<void> {
       case 'jump':
       case 'remove':
       case 'move': {
-        const place = placeOf(player.queue, command.i, command.id)
+        const place = placeOf(player.queue.map((song) => ({ id: wireId(song, from.visit) })), command.i, command.id)
         if (place < 0) break
         if (command.do === 'jump') await player.jumpTo(place)
         else if (command.do === 'remove') player.removeAt(place)
@@ -1079,7 +1259,7 @@ async function obey(command: Command, from: Device): Promise<void> {
       case 'add':
       case 'start':
       case 'load': {
-        const all = await toSongs(command.songs, from.sameLibrary)
+        const all = await toSongs(command.songs, from, command.b)
         const songs = all.filter((song): song is Song => song !== null)
         const missing = all.length - songs.length
         if (!songs.length) {
@@ -1095,6 +1275,11 @@ async function obey(command: Command, from: Device): Promise<void> {
         const wanted = all.slice(0, command.i).filter(Boolean).length
         const index = Math.min(wanted, songs.length - 1)
         const here = Boolean(all[command.i])
+        // Somebody else's music: make sure it gets here before anything stops.
+        if (songs[index].kultrVisit && !(await reach(songs[index]))) {
+          finish({ ok: false, missing, why: 'unreachable' })
+          return
+        }
         if (command.do === 'start') await player.playNow(songs, index, command.src)
         else
           await player.takeOver({
@@ -1121,10 +1306,18 @@ async function obey(command: Command, from: Device): Promise<void> {
   }
 }
 
-/** The songs in this library; null for the ones it doesn't have. */
-async function toSongs(refs: SongRef[], sameLibrary: boolean): Promise<(Song | null)[]> {
-  const have = await getSongs(refs.map((ref) => ref.id)).catch(() => [] as Song[])
-  return findSongs(refs, sameLibrary, new Map(have.filter(Boolean).map((song) => [song.id, song])), allSongs)
+/**
+ * The songs in this library; null for the ones it doesn't have. On a visit
+ * the songs are the other device's and play from there, but for those it got
+ * from here in the first place.
+ */
+async function toSongs(refs: SongRef[], from: Device, base?: string): Promise<(Song | null)[]> {
+  const { visit } = from
+  const wanted = visit === null ? refs : refs.filter((ref) => ref.v)
+  const have = await getSongs(wanted.map((ref) => ref.id)).catch(() => [] as Song[])
+  const byId = new Map(have.filter(Boolean).map((song) => [song.id, song]))
+  if (visit === null) return findSongs(refs, from.sameLibrary, byId, allSongs)
+  return refs.map((ref) => (ref.v ? (byId.get(ref.id) ?? visits.get(visit)?.offered.get(ref.id) ?? null) : isVisiting(ref.id) ? null : visitingSong(ref, visit, base)))
 }
 
 // ---------------------------------------------- being the remote control --
@@ -1169,17 +1362,21 @@ function order(device: Device, what: Order): Promise<Pick<Done, 'ok' | 'missing'
       window.clearTimeout(timer)
       resolve(done)
     })
-    say({ k: 'cmd', to: device.session, c, ...what }, device.connection)
+    void sayTo(device, { k: 'cmd', to: device.session, c, ...what })
   })
 }
 
 const controlled = (): Device | undefined => now().devices.find((device) => device.id === now().controlling)
 
+/** The visit whose device is being controlled, also while it can't be reached. */
+const controlledVisit = (): Visit | undefined => visits.get(now().controlling ?? '')
+
 /** Tells the controlled device to do something, and the person when it couldn't. */
 function tell(what: Order): void {
   const device = controlled()
-  if (!device || now().phase !== 'ready') {
-    toast(t('%@ can’t be reached right now.', now().known.find((entry) => entry.id === now().controlling)?.name ?? t('That device')), 'warning')
+  if (!device || !roomWith(device)?.line.isOpen) {
+    const name = controlledVisit()?.peer.name ?? now().known.find((entry) => entry.id === now().controlling)?.name
+    toast(t('%@ can’t be reached right now.', name ?? t('That device')), 'warning')
     return
   }
   void order(device, what).then((done) => report(device, done))
@@ -1192,6 +1389,9 @@ function report(device: Device, done: Pick<Done, 'ok' | 'missing' | 'why'>): boo
   }
   if (done.why === 'blocked') toast(t('%@ has to be clicked once before it may play. Then try again.', device.name), 'warning')
   else if (done.why === 'missing') toast(t('%@ doesn’t have this music.', device.name), 'warning')
+  else if (done.why === 'unreachable') {
+    toast(t('The music can’t get to %@: your server can’t be reached from there, and the two devices found no direct way to each other. It may work when one of them is on another network.', device.name), 'warning')
+  }
   else toast(t('%@ didn’t answer.', device.name), 'warning')
   return false
 }
@@ -1223,7 +1423,12 @@ const volumeLately = lately((vol) => tell({ do: 'volume', vol }))
 /** After moving a slider here, what that device said before it heard is ignored for a moment. */
 let volumeHeldUntil = 0
 
-const idAt = (index: number): string => (shownIds ? shownIds[index] : usePlayer.getState().queue[index]?.id) ?? ''
+/** What the controlled device calls the song shown at `index`. */
+function idAt(index: number): string {
+  if (shownIds) return shownIds[index] ?? ''
+  const song = usePlayer.getState().queue[index]
+  return song ? wireId(song, controlledVisit()?.id ?? null) : ''
+}
 
 const asRemote: RemotePlayer = {
   time: clockNow,
@@ -1260,9 +1465,15 @@ const asRemote: RemotePlayer = {
   clear: () => tell({ do: 'clear' }),
   start(songs, index, source) {
     const { from, to } = windowOf(songs.length, index)
-    tell({ do: 'start', songs: songs.slice(from, to).map(refOf), i: index - from, src: source })
+    void packed(songs.slice(from, to)).then((load) => tell({ do: 'start', ...load, i: index - from, src: source }))
   },
-  add: (songs, position) => tell({ do: 'add', songs: songs.slice(0, 500).map(refOf), at: position }),
+  add: (songs, position) => void packed(songs.slice(0, 500)).then((load) => tell({ do: 'add', ...load, at: position })),
+}
+
+/** Songs as they travel to `device` (the controlled one), on a visit with addresses it can play them from. */
+async function packed(songs: Song[], device = controlled()): Promise<{ songs: SongRef[]; b?: string }> {
+  const visit = visits.get(device?.visit ?? '')
+  return visit ? offerSongs(visit, songs) : { songs: songs.map(refOf) }
 }
 
 function heardState(state: DeviceState): void {
@@ -1283,7 +1494,7 @@ function heardState(state: DeviceState): void {
 }
 
 async function heardQueue(message: QueueMessage, device: Device): Promise<void> {
-  const songs = await toSongs(message.songs, device.sameLibrary)
+  const songs = await toSongs(message.songs, device)
   if (now().controlling !== device.id) return
   unplayable = new Set()
   const queue = songs.map((song, i) => {
@@ -1320,7 +1531,7 @@ function takeControl(device: Device, first: number | null): void {
     remote.player = asRemote
   } else {
     const before = controlled()
-    if (before) say({ k: 'watch', on: false }, before.connection)
+    if (before) void sayTo(before, { k: 'watch', on: false })
   }
   window.clearTimeout(graceTimer)
   unplayable = new Set()
@@ -1331,7 +1542,8 @@ function takeControl(device: Device, first: number | null): void {
     const state = device.state
     shownFrom = state?.i ?? 0
     shownIds = state?.song ? [state.song.id] : []
-    usePlayer.setState({ queue: state?.song ? [songOf(state.song)] : [], index: state?.song ? 0 : -1, playback: 'idle', currentTime: 0, duration: 0, source: '' })
+    const song = state?.song ? (device.visit && !state.song.v ? visitingSong(state.song, device.visit) : songOf(state.song)) : null
+    usePlayer.setState({ queue: song ? [song] : [], index: state?.song ? 0 : -1, playback: 'idle', currentTime: 0, duration: 0, source: '' })
   } else {
     shownFrom = first
     shownIds = null
@@ -1342,7 +1554,7 @@ function takeControl(device: Device, first: number | null): void {
     if (clock.runs) usePlayer.setState({ currentTime: clockNow() })
   }, 500)
   watching = true
-  say({ k: 'watch', on: true }, device.connection)
+  void sayTo(device, { k: 'watch', on: true })
   shareSoon()
 }
 
@@ -1350,7 +1562,7 @@ function takeControl(device: Device, first: number | null): void {
 export function letGo(): void {
   if (!remote.player) return
   const device = controlled()
-  if (device) say({ k: 'watch', on: false }, device.connection)
+  if (device) void sayTo(device, { k: 'watch', on: false })
   window.clearInterval(clockTimer)
   window.clearTimeout(graceTimer)
   remote.player = null
@@ -1390,9 +1602,10 @@ export async function playOn(id: string): Promise<void> {
   const from = controlled()
   const { from: first, to } = windowOf(player.queue.length, player.index)
   show({ busy: id })
+  const load = await packed(player.queue.slice(first, to), device)
   const done = await order(device, {
     do: 'load',
-    songs: player.queue.slice(first, to).map(refOf),
+    ...load,
     i: player.index - first,
     pos: toMs(playbackTime()),
     play: playing,
@@ -1412,6 +1625,14 @@ export async function playHere(): Promise<void> {
   const device = controlled()
   if (!remote.player) return
   const player = usePlayer.getState()
+  if (device?.visit && player.current()?.kultrVisit?.visit === device.visit) {
+    // Its music, not ours: it has to send it over, as if it had picked this device.
+    show({ busy: saved.id })
+    const done = await order(device, { do: 'give' })
+    show({ busy: null })
+    if (!done.ok) report(device, done)
+    return
+  }
   const songs = player.queue.filter((song) => !unplayable.has(song))
   const current = player.queue[player.index]
   const wanted = player.queue.slice(0, Math.max(0, player.index)).filter((song) => !unplayable.has(song)).length
@@ -1446,8 +1667,8 @@ export function startDevices(): void {
   refreshConnection()
 
   usePlayer.subscribe((state, previous) => {
-    if (!me || remote.player) return
-    if (state.queue !== previous.queue) shareQueueSoon()
+    if (remote.player || !rooms().length) return
+    if (state.queue !== previous.queue && !sameSongs(state.queue, previous.queue)) shareQueueSoon()
     // A long queue travels in part, and the part moves along with the track.
     else if (state.index !== previous.index && state.queue.length > 500) shareQueueSoon()
     shareSoon()
@@ -1455,17 +1676,25 @@ export function startDevices(): void {
   useSettings.subscribe((state, previous) => {
     if (state.volume !== previous.volume || state.muted !== previous.muted || state.injektAutoQueue !== previous.injektAutoQueue) shareSoon()
   })
+  onSystemVolume(shareSoon)
   // Clocks drift apart over a long track.
   window.setInterval(() => {
-    if (watchers.size && !remote.player && usePlayer.getState().playback === 'playing') shareState(true)
+    if (watched() && !remote.player && usePlayer.getState().playback === 'playing') shareState(true)
   }, 20_000)
   // Say goodbye rather than leave the others waiting.
-  window.addEventListener('pagehide', () => line?.close())
+  window.addEventListener('pagehide', () => {
+    line?.close()
+    leaveVisits()
+  })
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) {
-      stop()
-      profile = null
-      refreshConnection()
-    }
+    if (!event.persisted) return
+    stop()
+    profile = null
+    if (!awake) return
+    refreshGroup()
+    resumeVisits()
   })
 }
+
+/** A heart or a cover makes new copies of the songs, which is no news to the others. */
+const sameSongs = (a: Song[], b: Song[]): boolean => a.length === b.length && a.every((song, i) => song.id === b[i].id && song.kultrKarousel === b[i].kultrKarousel)

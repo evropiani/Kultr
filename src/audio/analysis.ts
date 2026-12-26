@@ -1,5 +1,5 @@
 import { getClient } from '@/api/subsonic'
-import type { Song } from '@/api/types'
+import { isForeign, type Song } from '@/api/types'
 import { getAnalysis, putAnalysis } from '@/db'
 import { decodeToMono } from './context'
 import { analysePcm, type PcmAnalysis } from './dsp'
@@ -85,6 +85,8 @@ export async function analyseTrack(
   song: Song,
   options: AnalyseOptions = {},
 ): Promise<TrackAnalysis | null> {
+  // A second copy of somebody else's song, only to look at it, is too much to ask.
+  if (isForeign(song)) return null
   if (!options.force) {
     const cached = await getAnalysis(song.id)
     if (cached && cached.version === ANALYSIS_VERSION) return cached

@@ -1,4 +1,4 @@
-import type { Song } from '@/api/types'
+import { isForeign, type Song } from '@/api/types'
 import type { TrackAnalysis } from './analysis'
 import { affinity } from './affinity'
 import { t } from '@/i18n'
@@ -55,7 +55,7 @@ export function contains(bounds: Bounds, value: number): boolean {
 /** Rules that only InjeKt's analysis can answer. */
 export const needsAnalysis = (station: Station): boolean => !isOpen(station.energy) || Boolean(station.keys?.length)
 
-const isRadio = (song: Song) => Boolean(song.kultrStreamUrl)
+const isRadio = isForeign
 
 /**
  * Whether `song` fits, given what InjeKt knows about it. `tagged` holds the

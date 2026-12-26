@@ -1,5 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Check, Globe, KeyRound, Laptop, Link2, MonitorSpeaker, Smartphone, Trash2, Volume2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import qrcode from 'qrcode-generator'
+import { create } from 'zustand'
+import { Check, Globe, KeyRound, Laptop, Link2, MonitorSpeaker, QrCode, Smartphone, Trash2, Volume2, X } from 'lucide-react'
 import {
   answer,
   askAgain,
@@ -17,14 +19,16 @@ import {
   useDevices,
   type Device,
 } from '@/connect/center'
-import { readCode, showCode as spaced, showNumber } from '@/connect/crypto'
+import { addressOfCode, readCode, showCode as spaced, showNumber } from '@/connect/crypto'
+import { disconnect, enterVisitCode, hideVisitCode, showVisitCode } from '@/connect/visits'
 import type { DeviceOs } from '@/connect/protocol'
 import { isLocalProfile, useAuth } from '@/store/auth'
 import { usePlayer } from '@/store/player'
-import { Modal, Row, Spinner, Switch } from './ui'
+import { artUrl } from '@/lib/artwork'
+import { Art, Modal, Row, Spinner, Switch } from './ui'
 import { t } from '@/i18n'
 
-/** Play on device: the button, the list of devices, letting new ones in, and the settings. */
+/** Konnekt: the button, the list of devices, letting new ones in, and the settings. */
 
 function OsIcon({ os, size = 18 }: { os: DeviceOs; size?: number }) {
   if (os === 'ios' || os === 'android') return <Smartphone size={size} />
@@ -34,17 +38,42 @@ function OsIcon({ os, size = 18 }: { os: DeviceOs; size?: number }) {
 
 const openSheet = () => useDevices.setState({ sheetOpen: true })
 
+/** What is typed into "Enter a code", or null while that isn't open. */
+const useEntry = create<{ typed: string | null }>(() => ({ typed: null }))
+const enter = (typed: string | null) => useEntry.setState({ typed })
+
+/** Opens the list with "Enter a code", for someone who came for that. */
+export function openCodeEntry(typed = ''): void {
+  enter(typed)
+  openSheet()
+}
+
+/**
+ * A phone's camera opens Kultr with the code in the address. It is taken out
+ * of there and shown, not used at once: anybody can make a link, and the
+ * click that says yes is also what lets the browser play.
+ */
+export function takeCodeFromAddress(): void {
+  const code = readCode(window.location.hash)
+  if (!code) return
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+  openCodeEntry(spaced(code.code))
+}
+
 /** The device being controlled, by name; null while this one plays itself. */
 export function useControlled(): { id: string; name: string } | null {
   const id = useDevices((state) => state.controlling)
-  const name = useDevices((state) => [...state.devices, ...state.known].find((device) => device.id === state.controlling)?.name)
+  const name = useDevices(
+    (state) =>
+      [...state.devices, ...state.known].find((device) => device.id === state.controlling)?.name ?? state.visits.find((visit) => visit.id === state.controlling)?.peer.name,
+  )
   return id ? { id, name: name ?? '' } : null
 }
 
 export function DevicesButton({ size = 17 }: { size?: number }) {
   const controlled = useControlled()
   const elsewhere = useDevices((state) => state.devices.some((device) => device.state?.p === 'playing'))
-  const label = controlled ? t('Playing on %@', controlled.name) : t('Play on device')
+  const label = controlled ? t('Playing on %@', controlled.name) : t('Konnekt')
   return (
     <button className="iconbtn devices__button" data-active={Boolean(controlled)} data-elsewhere={!controlled && elsewhere} aria-label={label} title={label} onClick={openSheet}>
       <MonitorSpeaker size={size} />
@@ -74,16 +103,40 @@ export function DevicesSheet() {
     const { requests, phase } = useDevices.getState()
     if (!requests.length && phase !== 'confirming') useDevices.setState({ sheetOpen: false })
   }
+  const typing = useEntry((state) => state.typed !== null)
+  const visitCode = useDevices((state) => state.visitCode)
   // Phones that iOS put to sleep still look connected until they are asked.
   useEffect(() => {
     if (open) lookAround()
+    else {
+      enter(null)
+      // A code works while it is on the screen.
+      hideVisitCode()
+    }
   }, [open])
   return (
-    <Modal open={open} onClose={close} title={t('Play on device')}>
-      {enabled ? (
+    <Modal open={open} onClose={close} title={t('Konnekt')}>
+      <div className="devices__switch">
+        <span>
+          <span className="row__label">{enabled ? t('Konnekt is on') : t('Konnekt is off')}</span>
+          {enabled ? <SwitchHint /> : null}
+        </span>
+        <Switch checked={enabled} onChange={setEnabled} label={t('Konnekt')} />
+      </div>
+      {typing ? (
+        <CodeEntry
+          onDone={(connected) => {
+            enter(null)
+            // Nothing else to do here for somebody who came to hear.
+            if (connected && !useAuth.getState().activeProfile()) close()
+          }}
+        />
+      ) : visitCode ? (
+        <VisitCode code={visitCode} />
+      ) : enabled ? (
         <>
-          <DeviceList onPicked={close} />
-          <Linking />
+          <MyDevices onPicked={close} />
+          <SharedDevices onPicked={close} />
         </>
       ) : (
         <>
@@ -92,8 +145,9 @@ export function DevicesSheet() {
           </p>
           <p className="row__hint">{privacy()}</p>
           <div className="devices__actions">
-            <button className="pill pill-accent" onClick={() => setEnabled(true)}>
-              {t('Turn on')}
+            <button className="pill" onClick={() => enter('')}>
+              <KeyRound size={14} />
+              {t('Enter a code')}
             </button>
           </div>
         </>
@@ -102,58 +156,160 @@ export function DevicesSheet() {
   )
 }
 
+function SwitchHint() {
+  const visiting = useDevices((state) => state.visits.length > 0)
+  return visiting ? <span className="row__hint">{t('Turning it off disconnects shared devices.')}</span> : null
+}
+
 const privacy = () =>
   t(
     'Your devices talk through Kultr’s own messenger, which runs at Cloudflare. What they say is encrypted, so only your devices can read it. The messenger only sees that devices connect, when, and from which internet address. Your music and your server’s password never go through it.',
   )
 
-function DeviceList({ onPicked }: { onPicked: () => void }) {
-  const { name, phase, devices, known, controlling, busy } = useDevices()
-  const playback = usePlayer((state) => state.playback)
-  if (phase !== 'ready') return null
-  const asleep = known.filter((device) => !devices.some((entry) => entry.id === device.id))
-  const pick = async (device: Device) => {
-    await playOn(device.id)
-    if (useDevices.getState().controlling === device.id) onPicked()
-  }
+const songOf = (device: Device): string => {
+  const song = device.state?.song
+  if (!song) return t('Ready')
+  const playing = device.state?.p === 'playing' || device.state?.p === 'loading'
+  return playing ? t('Playing: %@', withArtist(song)) : t('Paused: %@', withArtist(song))
+}
+
+/** A device to pick: the music moves there, or this one becomes its remote control. */
+function Pick({ device, onPicked }: { device: Device; onPicked: () => void }) {
+  const { controlling, busy } = useDevices()
   return (
-    <div className="devices__list">
-      <DeviceRow
-        icon={<MonitorSpeaker size={18} />}
-        name={name}
-        hint={controlling ? t('This device') : playback === 'playing' ? t('This device, playing') : t('This device')}
-        active={!controlling}
-        disabled={!controlling || busy !== null}
-        onClick={() => {
-          void playHere()
-          onPicked()
-        }}
-      />
-      {devices.map((device) => {
-        const song = device.state?.song
-        const playing = device.state?.p === 'playing' || device.state?.p === 'loading'
-        return (
-          <DeviceRow
-            key={device.id}
-            icon={<OsIcon os={device.os} />}
-            name={device.name}
-            hint={song ? (playing ? t('Playing: %@', withArtist(song)) : t('Paused: %@', withArtist(song))) : t('Ready')}
-            active={controlling === device.id}
-            busy={busy === device.id}
-            disabled={busy !== null || controlling === device.id}
-            onClick={() => void pick(device)}
-          />
-        )
-      })}
-      {asleep.map((device) => (
-        <DeviceRow key={device.id} icon={<OsIcon os={device.os} />} name={device.name} hint={t('Kultr isn’t open there')} disabled />
-      ))}
-      {!devices.length && !asleep.length ? (
-        <p className="devices__text">
-          {t('No other device yet. Open Kultr on another device and turn on “Play on device” there too. It has to be allowed here once.')}
-        </p>
+    <DeviceRow
+      icon={<OsIcon os={device.os} />}
+      name={device.name}
+      hint={songOf(device)}
+      active={controlling === device.id}
+      busy={busy === device.id}
+      disabled={busy !== null || controlling === device.id}
+      onClick={() =>
+        void playOn(device.id).then(() => {
+          if (useDevices.getState().controlling === device.id) onPicked()
+        })
+      }
+    />
+  )
+}
+
+function MyDevices({ onPicked }: { onPicked: () => void }) {
+  const { name, devices, known, controlling, busy, phase } = useDevices()
+  const playback = usePlayer((state) => state.playback)
+  // There is no such device then: another tab is it, or nobody can be.
+  if (phase === 'insecure' || phase === 'elsewhere') return <Linking />
+  const mine = devices.filter((device) => device.visit === null)
+  const asleep = known.filter((device) => !mine.some((entry) => entry.id === device.id))
+  return (
+    <section className="devices__group" aria-labelledby="my-devices">
+      <h3 id="my-devices">{t('My devices')}</h3>
+      <div className="devices__list">
+        <DeviceRow
+          icon={<MonitorSpeaker size={18} />}
+          name={name}
+          hint={!controlling && playback === 'playing' ? t('This device, playing') : t('This device')}
+          active={!controlling}
+          busy={controlling !== null && busy !== null && !devices.some((device) => device.id === busy)}
+          disabled={!controlling || busy !== null}
+          onClick={() => void playHere().then(onPicked)}
+        />
+        {mine.map((device) => (
+          <Pick key={device.id} device={device} onPicked={onPicked} />
+        ))}
+        {phase === 'ready'
+          ? asleep.map((device) => <DeviceRow key={device.id} icon={<OsIcon os={device.os} />} name={device.name} hint={t('Kultr isn’t open there')} disabled />)
+          : null}
+      </div>
+      <Linking alone={!mine.length && !asleep.length} />
+    </section>
+  )
+}
+
+/** Devices that aren't the person's own, connected with a code until one of the two ends it. */
+function SharedDevices({ onPicked }: { onPicked: () => void }) {
+  const { devices, visits, phase } = useDevices()
+  if (phase === 'insecure' || phase === 'elsewhere') return null
+  return (
+    <section className="devices__group" aria-labelledby="shared-devices">
+      <h3 id="shared-devices">{t('Shared devices')}</h3>
+      {visits.length ? (
+        <div className="devices__list">
+          {visits.map((visit) => {
+            const device = devices.find((entry) => entry.visit === visit.id)
+            return (
+              <div className="devices__shared" key={visit.id}>
+                {device ? (
+                  <Pick device={device} onPicked={onPicked} />
+                ) : (
+                  <DeviceRow
+                    icon={<OsIcon os={visit.peer.os} />}
+                    name={visit.peer.name}
+                    hint={visit.asleep ? t('Kultr isn’t open there right now') : t('Connecting…')}
+                    disabled
+                  />
+                )}
+                <button className="iconbtn" aria-label={t('Disconnect %@', visit.peer.name)} title={t('Disconnect')} onClick={() => disconnect(visit.id)}>
+                  <X size={16} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
       ) : null}
+      <div className="devices__status">
+        {visits.length ? null : (
+          <p className="row__hint">
+            {t('Play your music on somebody else’s device, or theirs on this one. One of you shows a code, the other scans it or types it in. It works on other networks too, and nobody needs the other’s login.')}
+          </p>
+        )}
+        <div className="devices__actions">
+          <button className="pill" onClick={() => void showVisitCode()}>
+            <QrCode size={14} />
+            {t('Show a code')}
+          </button>
+          <button className="pill" onClick={() => enter('')}>
+            <KeyRound size={14} />
+            {t('Enter a code')}
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function VisitCode({ code }: { code: string }) {
+  return (
+    <div className="devices__status">
+      <p className="devices__text">
+        {t('On the other device, scan this, or open Konnekt in Kultr, choose “Enter a code” and type it. It works once, for ten minutes, while this stays open.')}
+      </p>
+      <Qr text={addressOfCode(code)} label={t('QR code')} />
+      <p className="devices__number devices__number--code">{spaced(code)}</p>
+      <div className="devices__actions">
+        <button className="pill" onClick={hideVisitCode}>
+          {t('Done')}
+        </button>
+      </div>
     </div>
+  )
+}
+
+/** Dark on white in every theme: not every camera reads it the other way round. */
+function Qr({ text, label }: { text: string; label: string }) {
+  const { size, path } = useMemo(() => {
+    const qr = qrcode(0, 'M')
+    qr.addData(text)
+    qr.make()
+    const count = qr.getModuleCount()
+    let drawn = ''
+    for (let row = 0; row < count; row++) for (let col = 0; col < count; col++) if (qr.isDark(row, col)) drawn += `M${col + 4} ${row + 4}h1v1h-1z`
+    return { size: count + 8, path: drawn }
+  }, [text])
+  return (
+    <svg className="devices__qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shapeRendering="crispEdges">
+      <rect width={size} height={size} fill="#fff" />
+      <path d={path} fill="#1c1a17" />
+    </svg>
   )
 }
 
@@ -190,38 +346,20 @@ function DeviceRow({
 
 // ----------------------------------------------------------------- linking --
 
-/** Where linking stands, and what can be done about it: used in the sheet and in Settings. */
-function Linking() {
+/** Where linking the person's own devices stands, and what can be done about it: used in the sheet and in Settings. */
+function Linking({ alone }: { alone?: boolean }) {
   const { phase, number, company, unanswered, code } = useDevices()
   const local = useAuth((state) => isLocalProfile(state.activeProfile()))
-  const [typing, setTyping] = useState(false)
   const [confirming, setConfirming] = useState(false)
   // A code works while it is on the screen.
   useEffect(() => hideCode, [])
   useEffect(() => {
-    if (phase !== 'ready' && phase !== 'unlinked') setTyping(false)
     setConfirming(false)
   }, [phase])
 
-  const codeButtons = (
-    <div className="devices__actions">
-      {phase === 'ready' || phase === 'unlinked' ? (
-        <button className="pill" onClick={() => void showCode()}>
-          <Link2 size={14} />
-          {t('Show a code')}
-        </button>
-      ) : null}
-      <button className="pill" onClick={() => setTyping(true)}>
-        <KeyRound size={14} />
-        {t('Enter a code')}
-      </button>
-    </div>
-  )
-
-  if (typing) return <CodeEntry onDone={() => setTyping(false)} />
   switch (phase) {
     case 'off':
-      return <p className="row__hint devices__status">{t('Sign in to a server or choose a music folder first.')}</p>
+      return <p className="row__hint devices__status">{t('To link your own devices, sign in to a server or choose a music folder first.')}</p>
     case 'insecure':
       return (
         <p className="row__hint devices__status">
@@ -270,7 +408,7 @@ function Linking() {
                   {t('I don’t have those devices any more')}
                 </button>
               )}
-              <button className="pill" onClick={() => setTyping(true)}>
+              <button className="pill" onClick={() => openCodeEntry()}>
                 <KeyRound size={14} />
                 {t('Enter a code')}
               </button>
@@ -298,7 +436,7 @@ function Linking() {
           {code ? (
             <>
               <p className="devices__text">
-                {t('On the other device, turn on “Play on device”, choose “Enter a code” and type this. It works for ten minutes, while this stays open.')}
+                {t('On your other device, turn on Konnekt, choose “Enter a code” and type this. It links the two for good. It works for ten minutes, while this stays open.')}
               </p>
               <p className="devices__number devices__number--code">{spaced(code)}</p>
               <div className="devices__actions">
@@ -309,12 +447,19 @@ function Linking() {
             </>
           ) : (
             <>
-              <p className="row__hint">
-                {local
-                  ? t('Link your devices with a code: show one here and type it in on the other device.')
-                  : t('Devices signed in to the same Navidrome account find each other. Link any other device with a code.')}
-              </p>
-              {codeButtons}
+              {alone === false ? null : (
+                <p className="row__hint">
+                  {local
+                    ? t('No other device yet. Turn on Konnekt on your other devices too, and link them with a code.')
+                    : t('No other device yet. Turn on Konnekt on your other devices too: those signed in to the same Navidrome account find each other. Any other one is linked with a code.')}
+                </p>
+              )}
+              <div className="devices__actions">
+                <button className="pill" onClick={() => void showCode()}>
+                  <Link2 size={14} />
+                  {t('Link a device of yours')}
+                </button>
+              </div>
             </>
           )}
         </div>
@@ -322,41 +467,111 @@ function Linking() {
   }
 }
 
-function CodeEntry({ onDone }: { onDone: () => void }) {
-  const [typed, setTyped] = useState('')
-  const code = readCode(typed)
+/** For both kinds of code: how long it is says which one it is. */
+function CodeEntry({ onDone }: { onDone: (connected: boolean) => void }) {
+  const typed = useEntry((state) => state.typed ?? '')
+  const knocking = useDevices((state) => state.knocking)
+  const signedIn = useAuth((state) => state.activeProfile() !== null)
+  const entry = readCode(typed)
+  const submit = async () => {
+    if (!entry || knocking) return
+    if (entry.kind === 'link') {
+      void enterCode(entry.code)
+      onDone(false)
+    } else if (await enterVisitCode(entry.code)) onDone(true)
+  }
   return (
     <form
       className="devices__status"
       onSubmit={(event) => {
         event.preventDefault()
-        if (!code) return
-        void enterCode(code)
-        onDone()
+        void submit()
       }}
     >
-      <p className="devices__text">{t('Type the code the other device shows under “Play on device”.')}</p>
+      <p className="devices__text">{t('Type the code the other device shows under Konnekt.')}</p>
       <input
         className="field-input devices__code"
         autoFocus
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
-        maxLength={20}
+        maxLength={80}
         value={typed}
-        placeholder="XXXX-XXXX-XXXX"
+        disabled={knocking}
+        placeholder="XXXX-XXXX"
         aria-label={t('Code')}
-        onChange={(event) => setTyped(event.target.value.toUpperCase())}
+        onChange={(event) => enter(event.target.value.toUpperCase())}
       />
+      {entry?.kind === 'link' && !signedIn ? (
+        <p className="row__hint">{t('This code links your own devices. Sign in to a server or choose a music folder first.')}</p>
+      ) : entry?.kind === 'visit' ? (
+        <p className="row__hint">
+          {t('Both devices can then play their music on the other one and control what plays there, until one of you disconnects. For the music itself the two may connect directly, and then see each other’s internet address.')}
+        </p>
+      ) : null}
       <div className="devices__actions">
-        <button type="button" className="pill" onClick={onDone}>
+        <button type="button" className="pill" onClick={() => onDone(false)}>
           {t('Cancel')}
         </button>
-        <button type="submit" className="pill pill-accent" disabled={!code}>
-          {t('Link')}
+        <button type="submit" className="pill pill-accent" disabled={!entry || knocking || (entry.kind === 'link' && !signedIn)}>
+          {knocking ? <Spinner /> : null}
+          {knocking ? t('Connecting…') : entry?.kind === 'link' ? t('Link') : t('Connect')}
         </button>
       </div>
     </form>
+  )
+}
+
+/** On the sign-in page: somebody with a code needs no server. */
+export function CodeCard() {
+  return (
+    <section className="login__card login__local glass glass-strong" aria-labelledby="code-heading">
+      <div className="login__local-head">
+        <MonitorSpeaker size={18} />
+        <h2 id="code-heading">{t('Got a code? Connect with Konnekt')}</h2>
+      </div>
+      <p className="login__hint">{t('Hear music from somebody else’s Kultr on this device. You need no server and no login for it, only the code the other device shows.')}</p>
+      <div>
+        <button type="button" className="pill" onClick={() => openCodeEntry()}>
+          <KeyRound size={14} />
+          {t('Enter a code')}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** What there is to see on a device that is signed in to nothing and connected with a code. */
+export function GuestPage({ onSignIn }: { onSignIn: () => void }) {
+  const visits = useDevices((state) => state.visits)
+  const names = visits.map((visit) => visit.peer.name).join(', ')
+  const song = usePlayer((state) => state.queue[state.index])
+  return (
+    <div className="devices__guest">
+      {song ? (
+        <>
+          <Art className="devices__art" src={artUrl(song, 512)} alt={song.album ?? song.title} />
+          <h1>{song.title}</h1>
+          <p className="devices__text">{[song.artist, song.album].filter(Boolean).join(' · ')}</p>
+          <p className="row__hint">{t('Connected with %@', names)}</p>
+        </>
+      ) : (
+        <>
+          <MonitorSpeaker size={44} strokeWidth={1.4} />
+          <h1>{t('Connected with %@', names)}</h1>
+          <p className="devices__text">{t('Pick this device under Konnekt over there, and the music plays here. Keep Kultr open.')}</p>
+        </>
+      )}
+      <div className="devices__actions">
+        <button className="pill pill-accent" onClick={openSheet}>
+          <MonitorSpeaker size={14} />
+          {t('Konnekt')}
+        </button>
+        <button className="pill" onClick={onSignIn}>
+          {t('Sign in to a server')}
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -385,7 +600,7 @@ export function AllowDevice() {
       {request ? (
         <>
           <p className="devices__text">
-            {t('“%@” wants to be linked for “Play on device”. Your devices can then see what the others play and control them. Allow it only if it is yours and shows this number:', request.name)}
+            {t('“%@” wants to be linked for Konnekt. Your devices can then see what the others play and control them. Allow it only if it is yours and shows this number:', request.name)}
           </p>
           <p className="devices__number">{showNumber(request.number)}</p>
         </>
@@ -416,7 +631,7 @@ export function ConfirmLink() {
       }
     >
       <p className="devices__text">
-        {t('A device let this one in for “Play on device”. Say yes only if you pressed “Allow” there yourself, and it showed this number:')}
+        {t('A device let this one in for Konnekt. Say yes only if you pressed “Allow” there yourself, and it showed this number:')}
       </p>
       {number ? <p className="devices__number">{showNumber(number)}</p> : null}
     </Modal>
@@ -426,14 +641,14 @@ export function ConfirmLink() {
 // ---------------------------------------------------------------- settings --
 
 export function DevicesSettings() {
-  const { enabled, name, devices, known, phase } = useDevices()
+  const { enabled, name, devices, known, phase, visits } = useDevices()
   const [draft, setDraft] = useState(name)
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null)
   useEffect(() => setDraft(name), [name])
   return (
     <>
-      <Row label={t('Play on device')} hint={privacy()}>
-        <Switch checked={enabled} onChange={setEnabled} label={t('Play on device')} />
+      <Row label={t('Konnekt')} hint={privacy()}>
+        <Switch checked={enabled} onChange={setEnabled} label={t('Konnekt')} />
       </Row>
       {enabled ? (
         <>
@@ -463,7 +678,19 @@ export function DevicesSettings() {
                 </Row>
               ))
             : null}
-          <Linking />
+          <Linking alone={!known.length} />
+          <Row label={t('Shared devices')} hint={t('Somebody else’s devices, connected with a code until one of you disconnects.')}>
+            <button className="pill" onClick={openSheet}>
+              {t('Open Konnekt')}
+            </button>
+          </Row>
+          {visits.map((visit) => (
+            <Row key={visit.id} label={visit.peer.name} hint={visit.here ? t('Connected') : t('Kultr isn’t open there right now')}>
+              <button className="pill pill-icon" aria-label={t('Disconnect %@', visit.peer.name)} title={t('Disconnect')} onClick={() => disconnect(visit.id)}>
+                <X size={14} />
+              </button>
+            </Row>
+          ))}
         </>
       ) : null}
       <Modal

@@ -1,6 +1,8 @@
 // Copy the built web app (../dist) into the desktop app, and keep the
-// desktop version in step with the web version.
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+// desktop version in step with the web version. On Windows it also builds the
+// helper for the computer's volume (see volume.cjs).
+import { execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -29,3 +31,12 @@ if (pkg.version !== web.version) {
   console.log(`Desktop version set to ${web.version}`)
 }
 console.log(`Copied the web app into ${target}`)
+
+if (process.platform === 'win32') {
+  // This compiler comes with every Windows.
+  const compiler = join(process.env.WINDIR ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe')
+  const helper = join(desktop, 'native', 'kultr-volume.exe')
+  mkdirSync(dirname(helper), { recursive: true })
+  execFileSync(compiler, ['/nologo', '/optimize+', '/target:exe', '/platform:x64', `/out:${helper}`, join(desktop, 'windows', 'volume.cs')], { stdio: 'inherit' })
+  console.log(`Built ${helper}`)
+}

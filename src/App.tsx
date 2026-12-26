@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Backdrop, Sidebar, TopBar, Toasts } from '@/components/Shell'
 import { PlayerBar } from '@/components/PlayerBar'
@@ -26,8 +26,8 @@ import { UpdateLog, WhatsNew } from '@/components/WhatsNew'
 import { Announcements } from '@/components/Announcements'
 import { Welcome } from '@/components/Welcome'
 import { StartScreen } from '@/components/StartScreen'
-import { AllowDevice, ConfirmLink, DevicesSheet } from '@/components/Devices'
-import { startDevices } from '@/connect/center'
+import { AllowDevice, ConfirmLink, DevicesSheet, GuestPage, takeCodeFromAddress } from '@/components/Devices'
+import { startDevices, useDevices } from '@/connect/center'
 import { CratePickerModal } from '@/components/Crates'
 import { EditorHost } from '@/components/edit/EditorHost'
 import { CratePage, Crates } from '@/routes/Crates'
@@ -165,6 +165,8 @@ function useBootstrap(): void {
       usePlayer.getState().init()
       await usePlayer.getState().restoreSession()
       startDevices()
+      takeCodeFromAddress()
+      window.addEventListener('hashchange', takeCodeFromAddress)
       if (!connected) return
 
       await useSync.getState().refreshState()
@@ -329,6 +331,34 @@ function Shell() {
   )
 }
 
+/**
+ * Signed in to nothing, this is the sign-in page. While a shared device is
+ * connected, it is a player for that device's music (Konnekt).
+ */
+function SignIn() {
+  const visiting = useDevices((state) => state.visits.length > 0)
+  const adding = useAuth((state) => state.activeId !== null)
+  const [signingIn, setSigningIn] = useState(false)
+  const guest = visiting && !adding && !signingIn
+  useEffect(() => {
+    if (!guest) return
+    document.documentElement.dataset.shell = 'app'
+    return () => {
+      document.documentElement.dataset.shell = 'login'
+    }
+  }, [guest])
+  if (!guest) return <Login />
+  return (
+    <div className="app app--guest">
+      <main className="main glass">
+        <GuestPage onSignIn={() => setSigningIn(true)} />
+      </main>
+      <PlayerBar />
+      <QueuePanel />
+    </div>
+  )
+}
+
 export function App() {
   useThemeEffects()
   useBootstrap()
@@ -339,7 +369,7 @@ export function App() {
     <>
       <Backdrop />
       <Routes>
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<SignIn />} />
         <Route
           path="*"
           element={

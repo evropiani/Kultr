@@ -68,6 +68,21 @@ jobs:
           npm ci --no-audit --no-fund
           npm run ${{ matrix.script }}
 
+      - name: Check that the volume helper is in it
+        if: matrix.name == 'Windows'
+        shell: bash
+        run: test -f desktop/release/win-unpacked/resources/kultr-volume.exe
+
+      - name: Turn the volume up and down
+        if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=nowhere
+          pactl set-default-sink nowhere
+          node desktop/check-volume.cjs
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kultr-${{ matrix.name }}
@@ -92,7 +107,7 @@ jobs:
       - name: Install the Flatpak tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q flatpak flatpak-builder ostree xvfb dbus-x11
+          sudo apt-get install -y -q flatpak flatpak-builder ostree xvfb dbus-x11 pipewire wireplumber pipewire-pulse pulseaudio-utils
           # Ubuntu only lets programs it knows open a sandbox.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
@@ -110,7 +125,7 @@ jobs:
 
       - name: Install, start and update it
         working-directory: desktop
-        run: xvfb-run -a dbus-run-session -- node flatpak/check.mjs
+        run: xvfb-run -a dbus-run-session -- flatpak/with-sound.sh node flatpak/check.mjs
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

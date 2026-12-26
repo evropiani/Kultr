@@ -2,7 +2,7 @@
   "name": "kultr-messenger",
   "private": true,
   "version": "1.0.0",
-  "description": "The messenger behind Kultr's Play on device: passes locked messages between one person's devices.",
+  "description": "The messenger behind Konnekt: passes locked messages between devices with Kultr.",
   "author": "evropiani",
   "license": "Apache-2.0",
   "type": "module",

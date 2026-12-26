@@ -1,4 +1,4 @@
-import type { Song } from '@/api/types'
+import { isForeign, type Song } from '@/api/types'
 
 /**
  * Karousel: when the queue runs out, more music like what has been playing,
@@ -62,7 +62,7 @@ const TITLE_NOISE =
 const MARKS = /\p{M}+/gu
 const NOT_WORDS = /[^\p{L}\p{N}]+/gu
 
-const isRadio = (song: Song) => Boolean(song.kultrStreamUrl)
+const isRadio = isForeign
 
 /** The first-named artist of a credit like "A feat. B" or "A, B & C". */
 export function primaryArtist(artist: string | undefined): string {

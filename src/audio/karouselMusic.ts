@@ -1,4 +1,4 @@
-import type { Song } from '@/api/types'
+import { isForeign, type Song } from '@/api/types'
 import { maybeClient } from '@/api/subsonic'
 import {
   allSongIds,
@@ -51,7 +51,7 @@ class KarouselMusic implements KarouselSources {
   }
 
   private playable = (song: Song): boolean =>
-    !song.kultrStreamUrl && (this.online || (settings().offlineFirst && this.downloaded.has(song.id)))
+    !isForeign(song) && (this.online || (settings().offlineFirst && this.downloaded.has(song.id)))
 
   async station(seed: Song): Promise<Song[]> {
     const client = maybeClient()

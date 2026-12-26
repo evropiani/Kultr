@@ -5,6 +5,7 @@ import { Logo } from '@/components/Logo'
 import { useAuth } from '@/store/auth'
 import { hostLabel } from '@/store/auth'
 import { Spinner, Switch } from '@/components/ui'
+import { CodeCard } from '@/components/Devices'
 import { LocalMusicChooser } from '@/components/LocalMusic'
 import { isLocalProfile, profileName } from '@/store/auth'
 import { desktop } from '@/local/folders'
@@ -243,6 +244,7 @@ export function Login() {
           <LocalMusicChooser onReady={() => navigate('/', { replace: true })} />
         </section>
       )}
+      <CodeCard />
     </div>
   )
 }

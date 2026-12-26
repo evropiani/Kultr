@@ -1,7 +1,7 @@
 # Kultr's messenger
 
 Carries messages between one person's Kultr apps, for
-[Play on device](../docs/PLAY-ON-DEVICE.md): the tap on the phone that pauses
+[Konnekt](../docs/KONNEKT.md): the tap on the phone that pauses
 the computer. It runs on Cloudflare Workers' free plan.
 
 It can't read what it carries. The apps encrypt every message with a key that
