@@ -163,7 +163,7 @@ export interface Signal extends Base {
   k: 'rtc'
   to: string
   /** Which attempt this is about. */
-  c: string
+  c: number
   /** What WebRTC wants the other end to know: an offer, or the answer to it. */
   o?: string
   a?: string
@@ -410,7 +410,7 @@ export function readMessage<T extends GroupMessage | LinkMessage>(value: unknown
       case 'pic':
         return has('id') && (message.d === undefined || isText(message.d))
       case 'rtc':
-        return has('to', 'c') && (isText(message.o) || isText(message.a))
+        return has('to') && counts('c') && (isText(message.o) || isText(message.a))
       case 'knock':
         return has('id', 'name', 'os') && isKey(message.pub, 87)
       case 'welcome':

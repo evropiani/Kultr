@@ -333,7 +333,8 @@ between without having had it.
   time, and `pic` `{id, d?}` brings it: a JPEG of at most 320 pixels as
   base64url, or nothing.
 - `rtc` `{to, c, o?}` and `{to, c, a?}`: the offer and the answer for a direct
-  connection; see below. `to` is the session, `c` names the attempt.
+  connection; see below. `to` is the session, `c` a number that names the
+  attempt.
 
 **Songs.** Ids belong to the library of the device that has the song. A song
 without `v` is one of the sender's; with `v: true` it is one of the

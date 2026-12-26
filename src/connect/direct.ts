@@ -16,7 +16,7 @@
 
 /** An offer or an answer, on its way through the room. */
 export interface Signalled {
-  c: string
+  c: number
   o?: string
   a?: string
 }
@@ -64,7 +64,7 @@ interface Request {
 export class Taker {
   private pc: RTCPeerConnection | null = null
   private channel: RTCDataChannel | null = null
-  private attempt = ''
+  private attempt = 0
   private opening: Promise<boolean> | null = null
   private count = 0
   private readonly requests = new Map<number, Request>()
@@ -89,7 +89,7 @@ export class Taker {
     channel.binaryType = 'arraybuffer'
     this.pc = pc
     this.channel = channel
-    this.attempt = Math.random().toString(36).slice(2, 12)
+    this.attempt = 1 + Math.floor(Math.random() * 2_000_000_000)
     const opened = new Promise<boolean>((resolve) => {
       const timer = window.setTimeout(() => resolve(false), CONNECT_MS)
       const done = (well: boolean) => {

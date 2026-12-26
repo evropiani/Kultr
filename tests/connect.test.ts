@@ -161,7 +161,7 @@ async function main() {
     { ...base, k: 'check', to: 'i', q: key, a: key, t: 5 },
   ]
   const pub = 'B'.repeat(87)
-  const visit = [{ ...at, k: 'knock', pub }, { ...at, k: 'welcome', to: pub, pub }, { ...base, k: 'bye' }, { ...base, k: 'nap' }, { ...base, k: 'art', id: '1' }, { ...base, k: 'pic', id: '1' }, { ...base, k: 'rtc', to: 'x', c: '1', o: 'sdp' }, { ...base, k: 'cmd', to: 'y', c: 1, do: 'give' }]
+  const visit = [{ ...at, k: 'knock', pub }, { ...at, k: 'welcome', to: pub, pub }, { ...base, k: 'bye' }, { ...base, k: 'nap' }, { ...base, k: 'art', id: '1' }, { ...base, k: 'pic', id: '1' }, { ...base, k: 'rtc', to: 'x', c: 1, o: 'sdp' }, { ...base, k: 'cmd', to: 'y', c: 1, do: 'give' }]
   assert('what is said on a visit', visit.every((step) => readMessage(step) !== null))
   assert('the steps of being let in', steps.every((step) => readMessage(step) !== null))
   const wrong = [{ ...at, k: 'ask' }, { ...at, k: 'ask', q: 'short' }, { ...at, k: 'ask', q: key, pub: 'p' }, { ...base, k: 'check', to: 'i', q: key, a: 'x', t: 5 }, { ...base, k: 'allow', to: 'i', pub: 'p', box: 'b' }]
