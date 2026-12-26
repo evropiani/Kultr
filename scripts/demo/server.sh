@@ -26,6 +26,9 @@ esac
 if ! command -v ffmpeg > /dev/null; then
   if command -v apt-get > /dev/null; then
     sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null
+  elif [ "$ARCH" = darwin_amd64 ]; then
+    # Homebrew has no ready-made one for Intel any more and would build it for half an hour.
+    echo "No ffmpeg: Navidrome can't transcode." >&2
   elif command -v brew > /dev/null; then
     HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet ffmpeg > /dev/null || echo "No ffmpeg: Navidrome can't transcode." >&2
   fi
