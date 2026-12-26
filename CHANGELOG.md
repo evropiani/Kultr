@@ -7,6 +7,22 @@ only fixed.
 
 ---
 
+## 1.22.0 — 2026-12-26
+
+### 2026-12-26 18:00 — Konnekt
+
+- **Play on device is now Konnekt.** It has a new name, and your linked
+  devices stay linked.
+- **Share your music with a code.** Show a code or QR code, scan or type it on
+  another device, and play your music there. It works on other networks too,
+  and the other device doesn't need your login.
+- **You decide who stays connected.** Shared devices have their own list in
+  the player. Click ✕ to disconnect one. Connecting again takes a new code.
+- **Real volume control.** The volume slider now changes the other device's
+  own volume. In a browser it changes Kultr's.
+- **On or off, right in the player.** You no longer have to open Settings to
+  switch Konnekt on or off. The Konnekt button is in the top bar too.
+
 ## 1.21.0 — 2026-12-23
 
 ### 2026-12-23 18:45 — A start screen
