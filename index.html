@@ -22,13 +22,15 @@
         position: fixed; inset: 0; display: grid; place-items: center;
         font: 500 15px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
       }
-      /* The K as the start screen has it (.start__mark in app.css), so it
-         stays where it is when the app takes over. It only pulses when that
-         takes long. */
+      /* The K as the start screen draws it (.start__mark in app.css, and
+         BOOT_WAIT_MS in StartScreen.tsx). Usually Kultr is there first; when
+         it isn't, this begins and the start screen goes on from where it is.
+         It only pulses when that takes long. */
       #kultr-boot svg {
-        width: clamp(120px, 24vmin, 210px); fill: none; stroke: #e8590c; stroke-width: 49; stroke-linejoin: round;
-        animation: kultr-pulse 1.6s ease-in-out 2s infinite;
+        width: clamp(120px, 24vmin, 210px); fill: none; stroke: #e8590c; stroke-width: 49; stroke-linejoin: round; stroke-linecap: round;
+        animation: kultr-pulse 1.6s ease-in-out 2.5s infinite;
       }
+      #kultr-boot path { stroke-dasharray: 1 2; animation: kultr-draw 950ms cubic-bezier(0.45, 0, 0.55, 1) 300ms backwards; }
       #kultr-boot[data-error] {
         display: block; place-items: initial; padding-top: 12vh; overflow: auto;
         color: rgba(243, 237, 226, 0.85);
@@ -39,7 +41,9 @@
         padding: 1px 5px; border-radius: 5px; background: rgba(128, 128, 128, 0.22);
       }
       @keyframes kultr-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.4 } }
-      @media (prefers-reduced-motion: reduce) { #kultr-boot svg { animation: none } }
+      @keyframes kultr-draw { from { stroke-dashoffset: 1 } }
+      html[data-motion='reduced'] #kultr-boot :is(svg, path) { animation: none }
+      @media (prefers-reduced-motion: reduce) { #kultr-boot :is(svg, path) { animation: none } }
     </style>
     <script>
       // Restore the saved theme synchronously to avoid a flash of the wrong one.
@@ -51,6 +55,7 @@
           t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
         document.documentElement.dataset.theme = t;
+        if (saved.state && saved.state.reduceMotion) document.documentElement.dataset.motion = 'reduced';
         if (t === 'dark' && saved.state && saved.state.nightMode) document.documentElement.dataset.night = 'true';
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', t === 'light' ? '#f6f0e5' : document.documentElement.dataset.night ? '#000000' : '#1c1a17');
@@ -151,7 +156,7 @@
   <body>
     <div id="root"></div>
     <div id="kultr-boot">
-      <svg viewBox="214 214 596 596" role="img" aria-label="Kultr"><path d="M257.8,693.5L257.8,330.5A81.9,81.9 0 0,1 339.7,248.6A81.9,81.9 0 0,1 421.6,330.5L421.6,397.1A35.9,35.9 0 0,0 482.8,422.5L637.4,267.9A75.4,75.4 0 0,1 744.1,267.9A75.4,75.4 0 0,1 744.1,374.5L632,486.6A35.9,35.9 0 0,0 632,537.4L744.1,649.5A75.4,75.4 0 0,1 744.1,756.1A75.4,75.4 0 0,1 637.4,756.1L482.8,601.5A35.9,35.9 0 0,0 421.6,626.9L421.6,693.5A81.9,81.9 0 0,1 339.7,775.4A81.9,81.9 0 0,1 257.8,693.5Z" /></svg>
+      <svg viewBox="214 214 596 596" role="img" aria-label="Kultr"><path pathLength="1" d="M257.8,693.5L257.8,330.5A81.9,81.9 0 0,1 339.7,248.6A81.9,81.9 0 0,1 421.6,330.5L421.6,397.1A35.9,35.9 0 0,0 482.8,422.5L637.4,267.9A75.4,75.4 0 0,1 744.1,267.9A75.4,75.4 0 0,1 744.1,374.5L632,486.6A35.9,35.9 0 0,0 632,537.4L744.1,649.5A75.4,75.4 0 0,1 744.1,756.1A75.4,75.4 0 0,1 637.4,756.1L482.8,601.5A35.9,35.9 0 0,0 421.6,626.9L421.6,693.5A81.9,81.9 0 0,1 339.7,775.4A81.9,81.9 0 0,1 257.8,693.5Z" /></svg>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

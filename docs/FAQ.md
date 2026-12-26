@@ -57,7 +57,8 @@ minute and has neither problem.
 In your browser. Subsonic authentication hashes the password with a fresh
 random salt on every request, so the client has to keep the password itself —
 a stored token is not possible. Turn off **Stay signed in** and it is held only
-until you close the tab.
+until you close the tab. It goes to your own server and nowhere else, unless
+you [sign another device in with a code](KONNEKT.md#signing-in-with-a-code).
 
 It is never sent anywhere except your own server.
 

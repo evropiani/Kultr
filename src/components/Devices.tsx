@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import qrcode from 'qrcode-generator'
 import { create } from 'zustand'
 import { Check, Globe, KeyRound, Laptop, Link2, MonitorSpeaker, QrCode, Smartphone, Trash2, Volume2, X } from 'lucide-react'
@@ -16,12 +16,15 @@ import {
   setEnabled,
   showCode,
   startOver,
+  toast,
   useDevices,
   type Device,
 } from '@/connect/center'
-import { addressOfCode, readCode, showCode as spaced, showNumber } from '@/connect/crypto'
+import { addressOfCode, canEncrypt, readCode, showCode as spaced, showNumber } from '@/connect/crypto'
+import { findNewDevice, ownLogin, type NewDevice } from '@/connect/login'
 import { disconnect, enterVisitCode, hideVisitCode, showVisitCode } from '@/connect/visits'
-import type { DeviceOs } from '@/connect/protocol'
+import type { DeviceOs, PassedLogin } from '@/connect/protocol'
+import { spokenAddress } from '@/lib/serverAddress'
 import { isLocalProfile, useAuth } from '@/store/auth'
 import { usePlayer } from '@/store/player'
 import { artUrl } from '@/lib/artwork'
@@ -163,7 +166,7 @@ function SwitchHint() {
 
 const privacy = () =>
   t(
-    'Your devices talk through Kultr’s own messenger, which runs at Cloudflare. What they say is encrypted, so only your devices can read it. The messenger only sees that devices connect, when, and from which internet address. Your music and your server’s password never go through it.',
+    'Your devices talk through Kultr’s own messenger, which runs at Cloudflare. What they say is encrypted, so only your devices can read it. The messenger only sees that devices connect, when, and from which internet address. Your music never goes through it, and your server’s password only when you sign a new device in with a code, locked for that device alone.',
   )
 
 const songOf = (device: Device): string => {
@@ -295,7 +298,7 @@ function VisitCode({ code }: { code: string }) {
 }
 
 /** Dark on white in every theme: not every camera reads it the other way round. */
-function Qr({ text, label }: { text: string; label: string }) {
+export function Qr({ text, label }: { text: string; label: string }) {
   const { size, path } = useMemo(() => {
     const qr = qrcode(0, 'M')
     qr.addData(text)
@@ -467,19 +470,42 @@ function Linking({ alone }: { alone?: boolean }) {
   }
 }
 
-/** For both kinds of code: how long it is says which one it is. */
+/** For every kind of code: how long it is says which one it is. */
 function CodeEntry({ onDone }: { onDone: (connected: boolean) => void }) {
   const typed = useEntry((state) => state.typed ?? '')
   const knocking = useDevices((state) => state.knocking)
   const signedIn = useAuth((state) => state.activeProfile() !== null)
+  const [looking, setLooking] = useState(false)
+  const [waiting, setWaiting] = useState<NewDevice | null>(null)
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
   const entry = readCode(typed)
+  const login = entry?.kind === 'login' ? ownLogin() : null
+  const busy = knocking || looking
+  const usable = entry !== null && (entry.kind === 'visit' || (entry.kind === 'link' ? signedIn : login !== null && canEncrypt()))
+
   const submit = async () => {
-    if (!entry || knocking) return
+    if (!entry || !usable || busy) return
     if (entry.kind === 'link') {
       void enterCode(entry.code)
       onDone(false)
-    } else if (await enterVisitCode(entry.code)) onDone(true)
+    } else if (entry.kind === 'visit') {
+      if (await enterVisitCode(entry.code)) onDone(true)
+    } else {
+      setLooking(true)
+      const device = await findNewDevice(entry.code)
+      setLooking(false)
+      if (device && !here.current) device.refuse()
+      else if (device) setWaiting(device)
+      else toast(t('No device answered to this code. Check it, and that the other device still shows it.'), 'warning')
+    }
   }
+  if (waiting && login) return <PassLogin device={waiting} login={login} onDone={() => onDone(false)} />
   return (
     <form
       className="devices__status"
@@ -488,7 +514,7 @@ function CodeEntry({ onDone }: { onDone: (connected: boolean) => void }) {
         void submit()
       }}
     >
-      <p className="devices__text">{t('Type the code the other device shows under Konnekt.')}</p>
+      <p className="devices__text">{t('Type the code the other device shows.')}</p>
       <input
         className="field-input devices__code"
         autoFocus
@@ -497,7 +523,7 @@ function CodeEntry({ onDone }: { onDone: (connected: boolean) => void }) {
         spellCheck={false}
         maxLength={80}
         value={typed}
-        disabled={knocking}
+        disabled={busy}
         placeholder="XXXX-XXXX"
         aria-label={t('Code')}
         onChange={(event) => enter(event.target.value.toUpperCase())}
@@ -508,36 +534,69 @@ function CodeEntry({ onDone }: { onDone: (connected: boolean) => void }) {
         <p className="row__hint">
           {t('Both devices can then play their music on the other one and control what plays there, until one of you disconnects. For the music itself the two may connect directly, and then see each other’s internet address.')}
         </p>
+      ) : entry?.kind === 'login' ? (
+        <p className="row__hint">
+          {!login
+            ? t('This code signs a new device in. This Kultr isn’t signed in to a server itself, so it has no login to pass on.')
+            : canEncrypt()
+              ? t('This code signs a new device in with your login. You are asked before it gets it.')
+              : t('This page is open over plain http, where browsers don’t allow encryption. Open Kultr over https, or use the desktop app.')}
+        </p>
       ) : null}
       <div className="devices__actions">
         <button type="button" className="pill" onClick={() => onDone(false)}>
           {t('Cancel')}
         </button>
-        <button type="submit" className="pill pill-accent" disabled={!entry || knocking || (entry.kind === 'link' && !signedIn)}>
-          {knocking ? <Spinner /> : null}
-          {knocking ? t('Connecting…') : entry?.kind === 'link' ? t('Link') : t('Connect')}
+        <button type="submit" className="pill pill-accent" disabled={!usable || busy}>
+          {busy ? <Spinner /> : null}
+          {busy ? t('Connecting…') : entry?.kind === 'link' ? t('Link') : entry?.kind === 'login' ? t('Continue') : t('Connect')}
         </button>
       </div>
     </form>
   )
 }
 
-/** On the sign-in page: somebody with a code needs no server. */
-export function CodeCard() {
+/** "Sign in “iPhone”?": the login only leaves this device after a yes. */
+function PassLogin({ device, login, onDone }: { device: NewDevice; login: PassedLogin; onDone: () => void }) {
+  const [giving, setGiving] = useState(false)
+  const answered = useRef(false)
+  // Closing the window is a no, too. Said a moment later, because React may
+  // take this away only to bring it straight back.
+  const leaving = useRef(0)
+  useEffect(() => {
+    window.clearTimeout(leaving.current)
+    return () => {
+      leaving.current = window.setTimeout(() => {
+        if (!answered.current) device.refuse()
+      })
+    }
+  }, [device])
+  const host = spokenAddress(login.url)
+  const give = async () => {
+    answered.current = true
+    setGiving(true)
+    const ok = await device.give(login)
+    if (ok) toast(t('“%@” is signed in.', device.name), 'success')
+    else if (ok === false) toast(t('“%@” got your login, but couldn’t sign in to %@ with it.', device.name, host), 'warning')
+    else toast(t('“%@” doesn’t answer any more.', device.name), 'warning')
+    onDone()
+  }
   return (
-    <section className="login__card login__local glass glass-strong" aria-labelledby="code-heading">
-      <div className="login__local-head">
-        <MonitorSpeaker size={18} />
-        <h2 id="code-heading">{t('Got a code? Connect with Konnekt')}</h2>
-      </div>
-      <p className="login__hint">{t('Hear music from somebody else’s Kultr on this device. You need no server and no login for it, only the code the other device shows.')}</p>
-      <div>
-        <button type="button" className="pill" onClick={() => openCodeEntry()}>
-          <KeyRound size={14} />
-          {t('Enter a code')}
+    <div className="devices__status">
+      <p className="devices__text">
+        <strong>{t('Sign in “%@”?', device.name)}</strong>
+      </p>
+      <p className="devices__text">{t('It gets your login for %@ and stays signed in. Say yes only if it is your own device and you have it in front of you.', host)}</p>
+      <div className="devices__actions">
+        <button type="button" className="pill" disabled={giving} onClick={onDone}>
+          {t('No')}
+        </button>
+        <button type="button" className="pill pill-accent" disabled={giving} onClick={() => void give()}>
+          {giving ? <Spinner /> : <Check size={14} />}
+          {giving ? t('Signing in…') : t('Yes, sign it in')}
         </button>
       </div>
-    </section>
+    </div>
   )
 }
 

@@ -228,7 +228,47 @@ export interface Welcome extends Base {
   os: DeviceOs
   pub: string
 }
-export type LinkMessage = Ask | Check | Allow | Deny | Knock | Welcome
+/** A signed-in device's login for the new device `to`, or without a box: the person said no. */
+export interface LoginGiven extends Base {
+  k: 'login'
+  /** The `pub` of its `welcome`. */
+  to: string
+  box?: string
+}
+/** The new device's answer: whether it could sign in with it. */
+export interface LoginUsed extends Base {
+  k: 'used'
+  /** The `pub` that knocked. */
+  to: string
+  ok: boolean
+}
+export type LinkMessage = Ask | Check | Allow | Deny | Knock | Welcome | LoginGiven | LoginUsed
+
+/** What is in the box: everything a new device needs to sign in to the same server. */
+export interface PassedLogin {
+  /** The server's address, with http or https. */
+  url: string
+  user: string
+  pass: string
+  /** `plain` when the server takes no tokens. */
+  auth?: 'token' | 'plain'
+  /** What the person calls the server. */
+  name?: string
+}
+
+/** The login in a box, or null when that isn't one. */
+export function readLogin(value: unknown): PassedLogin | null {
+  const login = value as Record<string, unknown> | null
+  if (!login || typeof login !== 'object' || !isText(login.url) || !isText(login.user) || !isText(login.pass)) return null
+  if (!/^https?:\/\/[^/\s]+/i.test(login.url) || !login.user) return null
+  return {
+    url: login.url,
+    user: login.user,
+    pass: login.pass,
+    auth: login.auth === 'plain' ? 'plain' : 'token',
+    ...(isText(login.name) && login.name ? { name: login.name.slice(0, 100) } : {}),
+  }
+}
 
 export const PROTOCOL = 1
 
@@ -415,6 +455,10 @@ export function readMessage<T extends GroupMessage | LinkMessage>(value: unknown
         return has('id', 'name', 'os') && isKey(message.pub, 87)
       case 'welcome':
         return has('to', 'id', 'name', 'os') && isKey(message.pub, 87)
+      case 'login':
+        return has('to') && (message.box === undefined || isText(message.box))
+      case 'used':
+        return has('to') && typeof message.ok === 'boolean'
       case 'allow':
         return has('to', 'q', 'pub', 'box')
       case 'removed':

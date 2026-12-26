@@ -298,7 +298,7 @@ export function Modal({
   if (!present) return null
   return createPortal(
     <div className="scrim" role="dialog" aria-modal="true" aria-label={shown.title} data-leaving={leaving}>
-      <div className="sheet glass glass-strong" ref={ref}>
+      <div className="sheet glass glass-float" ref={ref}>
         <div className="sheet__head">
           <h2>{shown.title}</h2>
           <button className="iconbtn" onClick={onClose} aria-label={t("Close")}>
@@ -354,7 +354,7 @@ export function Menu({
   if (!present) return null
 
   return createPortal(
-    <div className="menu glass glass-strong" ref={ref} style={position} role="menu" data-leaving={leaving}>
+    <div className="menu glass glass-float" ref={ref} style={position} role="menu" data-leaving={leaving}>
       {shownItems.map((item, index) => (
         <div key={`${item.label}-${index}`}>
           {item.separatorBefore ? <div className="menu__sep" /> : null}

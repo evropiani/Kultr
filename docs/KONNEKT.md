@@ -9,6 +9,7 @@ called "Play on device".
 
 - [Using it](#using-it)
 - [Shared devices](#shared-devices)
+- [Signing in with a code](#signing-in-with-a-code)
 - [What it can't do](#what-it-cant-do)
 - [Privacy](#privacy)
 - [How it works](#how-it-works) (for the curious, and for building an app
@@ -77,6 +78,23 @@ The music gets there in one of two ways, by itself:
   only on your device. Some networks (many mobile ones, and companies') don't
   let two devices reach each other: when neither way works, Kultr says so.
 
+## Signing in with a code
+
+A new device of yours doesn't need the server's address and your password
+typed in again, if you are signed in somewhere else:
+
+1. On the new device's sign-in page, choose **Signed in on another device? Use
+   a code**. It shows a QR code and ten letters, for one device, for ten
+   minutes, while they stay on the screen.
+2. In a Kultr that is signed in, open Konnekt, choose **Enter a code** and
+   scan or type it. Konnekt doesn't have to be on.
+3. It asks **Sign in “…”?** with the new device's name. Say yes only if it is
+   your own and you have it in front of you: it gets your login and stays
+   signed in, like a device you typed the password on.
+
+Both need this version or a newer one: Kultr 1.23 in the browser and on the
+computer, 2.7 on the iPhone, 2.8 on Android.
+
 ## What it can't do
 
 - **iPhone:** it can be picked while Kultr is open or playing. Shortly after
@@ -102,9 +120,11 @@ messages on. They are encrypted on your device with a key the messenger never
 has. It sees that devices connect, when, and from which internet address,
 and how long the messages are. It stores nothing and logs nothing.
 
-Your music never goes through it, and neither does your server's user name or
-password. Each of your devices plays from your server or its own files as
-always.
+Your music never goes through it. Each of your devices plays from your server
+or its own files as always. Your server's address, user name and password go
+through it in one case only, when you sign a new device in with a code and say
+yes to it. They are then locked with a key that only the two devices have, on
+top of the encryption everything has.
 
 **A shared device** sees what plays on yours and can control it, and yours can
 do the same there. It gets no login. It can only ask for the songs it was
@@ -370,3 +390,33 @@ and the other one answers
 
 It only sends songs that were in one of its own messages on this visit. A song
 in a format that isn't in `f` comes converted to MP3 by its server.
+
+### Passing a login on
+
+**The code.** 10 letters from the same alphabet, shown as `XXXXX-XXXXX`, on
+the device that wants to be signed in. PBKDF2-SHA256(code, salt
+`kultr/login-code/1`, 300,000 rounds, 64 bytes) gives the room and `P`, as
+above. The QR code holds `kultr://login/<code>`. It is no web address, so a
+phone's camera without Kultr has nowhere to take it.
+
+With the link key (`l`) in that room:
+
+1. Whoever typed the code sends `knock` and the device that shows it answers
+   the first one with `welcome`, both exactly as for a visit. The code is used
+   up.
+2. The one that typed it asks its person, with the name from `welcome`. On yes
+   it sends `login` `{to, box}`, on no `login` `{to}` without a box; `to` is
+   the `pub` of the `welcome`. It repeats the box every three seconds until it
+   is answered, for 45 seconds.
+3. The box is base64url(nonce ‖ AES-256-GCM of the login ‖ tag) with additional
+   data `login:<room>` and the key HKDF(ECDH secret, salt knocking `pub` ‖
+   showing `pub` ‖ `P`, info `kultr/login/1`). The login is `{url, user, pass,
+   auth?, name?}`: the server's address, `auth` `plain` when the server needs
+   the password in plain form, and what the server is called there.
+4. The new device signs in with it, once, and answers `used` `{to, ok}` with
+   the `pub` that knocked.
+
+Someone who saw the code could knock first, and would be sent nothing: the
+login goes from the device that types, not to it. Someone who shows a code of
+their own and gets it typed in would get the login. That is why it asks with
+the device's name and says what it gives away.

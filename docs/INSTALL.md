@@ -89,7 +89,9 @@ Kultr is then in your app launcher, under Audio.
 
 ### First start
 
-On the sign-in screen, either sign in to Navidrome as usual, or choose
+On the sign-in screen, either sign in to Navidrome (Kultr asks for the address,
+then for your username and password, or shows a code for a device that is
+signed in already), or choose
 **Choose a music folder** under *No server? Play the music on this computer*.
 Kultr reads every folder inside it, the tags in each file and the pictures
 beside them, and remembers the folder: no permission prompts, and it is still

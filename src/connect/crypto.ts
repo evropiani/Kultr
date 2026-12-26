@@ -143,6 +143,32 @@ export async function visitSecret(mine: KeyPair, theirs: string, guest: string, 
   return hkdf(secret, 'kultr/visit/1', joined(fromBase64url(guest), fromBase64url(host), door))
 }
 
+// ----------------------------------------------------- passing a login on --
+
+/**
+ * What a signed-in device and a new one share once the new one's code was
+ * typed in: made like a visit's secret, but only ever used for one box with
+ * a login in it.
+ */
+export async function loginSecret(mine: KeyPair, theirs: string, giver: string, taker: string, door: Bytes): Promise<Bytes> {
+  const pub = await crypto.subtle.importKey('raw', fromBase64url(theirs), CURVE, false, [])
+  const secret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: pub }, mine.key, 256))
+  return hkdf(secret, 'kultr/login/1', joined(fromBase64url(giver), fromBase64url(taker), door))
+}
+
+export async function sealLogin(secret: Bytes, room: string, value: unknown, nonce?: Bytes): Promise<string> {
+  return toBase64url(await encrypt(await aesKey(secret), utf8(JSON.stringify(value)), `login:${room}`, nonce))
+}
+
+/** What was sealed, or null when it was not made with this secret. */
+export async function openLogin(secret: Bytes, room: string, box: string): Promise<unknown> {
+  try {
+    return JSON.parse(plain.decode(await decrypt(await aesKey(secret), fromBase64url(box), `login:${room}`)))
+  } catch {
+    return null
+  }
+}
+
 export async function openBox(id: string, mine: KeyPair, giver: string, box: string): Promise<unknown> {
   const key = await sharedKey(mine.key, giver, mine.pub, giver)
   return JSON.parse(plain.decode(await decrypt(key, fromBase64url(box), `allow:${id}`)))
@@ -187,36 +213,40 @@ export const showNumber = (number: string): string => number.replace(/(.{3})(?=.
 
 /** Letters and digits that can't be mistaken for one another. */
 export const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
-/** A code that links a device of your own, and one that shares music with somebody else's. */
-export const CODE_LENGTH = 12
-export const VISIT_CODE_LENGTH = 8
-
-export type CodeKind = 'link' | 'visit'
+/** A code that links a device of your own, one that shares music with somebody else's, and one that signs a new device in. */
+export type CodeKind = 'link' | 'visit' | 'login'
+/** How long a code is says which kind it is. */
+const LENGTHS: Record<CodeKind, number> = { link: 12, visit: 8, login: 10 }
+const SALTS: Record<CodeKind, string> = { link: 'kultr/code/1', visit: 'kultr/visit-code/1', login: 'kultr/login-code/1' }
 
 export function newCode(kind: CodeKind = 'link'): string {
   // 32 letters: five bits of each byte, every letter equally likely.
-  return Array.from(randomBytes(kind === 'link' ? CODE_LENGTH : VISIT_CODE_LENGTH), (byte) => CODE_ALPHABET[byte & 31]).join('')
+  return Array.from(randomBytes(LENGTHS[kind]), (byte) => CODE_ALPHABET[byte & 31]).join('')
 }
 
-/** K7QM-2XPD-9FTA */
-export const showCode = (code: string): string => code.replace(/(.{4})(?=.)/g, '$1-')
+/** K7QM-2XPD-9FTA, and K7QM2-XPD9F for one that signs in. */
+export const showCode = (code: string): string => code.replace(code.length === LENGTHS.login ? /(.{5})(?=.)/g : /(.{4})(?=.)/g, '$1-')
 
 /** What was typed or scanned, as a code, or null when it isn't one yet. */
 export function readCode(typed: string): { kind: CodeKind; code: string } | null {
   // A QR code holds an address with the code at its end.
-  const address = /(?:#konnekt=|^kultr:\/\/konnekt\/)([^&/?#]+)/i.exec(typed.trim())
+  const address = /(?:#konnekt=|^kultr:\/\/(?:konnekt|login)\/)([^&/?#]+)/i.exec(typed.trim())
   const code = (address ? address[1] : typed).toUpperCase().replace(/[\s-]/g, '')
   if (![...code].every((letter) => CODE_ALPHABET.includes(letter))) return null
-  return code.length === VISIT_CODE_LENGTH ? { kind: 'visit', code } : code.length === CODE_LENGTH ? { kind: 'link', code } : null
+  const kind = (Object.keys(LENGTHS) as CodeKind[]).find((one) => LENGTHS[one] === code.length)
+  return kind ? { kind, code } : null
 }
 
 /** What a visit's QR code says: a phone's camera opens Kultr in the browser with it, Kultr's own scanner reads the code. */
 export const addressOfCode = (code: string): string => `https://evropiani.com/KultrWeb/#konnekt=${code}`
 
+/** What the QR code of a device that wants to be signed in says: a phone's camera opens Kultr with it. */
+export const addressOfLoginCode = (code: string): string => `kultr://login/${code}`
+
 /** The room a code opens and its key. Slow on purpose, so codes can't be tried out in bulk. */
 export async function doorOfCode(code: string, kind: CodeKind = 'link'): Promise<{ room: string; linkKey: Bytes }> {
   const key = await crypto.subtle.importKey('raw', utf8(code), 'PBKDF2', false, ['deriveBits'])
-  const salt = utf8(kind === 'link' ? 'kultr/code/1' : 'kultr/visit-code/1')
+  const salt = utf8(SALTS[kind])
   const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 300_000 }, key, 512))
   return { room: toBase64url(bits.slice(0, 32)), linkKey: bits.slice(32) }
 }

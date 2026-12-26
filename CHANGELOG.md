@@ -7,6 +7,28 @@ only fixed.
 
 ---
 
+## 1.23.0 — 2026-12-27
+
+### 2026-12-27 01:30 — A new start, a new sign-in
+
+- **Kultr opens with a line that draws its K.** The button comes when the K is
+  there, or press Enter or Space to go straight in. With reduced motion the K
+  is simply there.
+- **Signing in is one card that grows.** Server, username, password, one after
+  the other. What is done stays above with a tick, and a click changes it.
+- **Kultr looks for your server straight away.** It says what it found before
+  you type a password. Type the address as you know it, without `https://` or
+  a port, and it tries what that can mean.
+- **"Welcome",** with covers from your library.
+- **Sign in with a code.** Signed in on another device already? The new one
+  shows a code, you enter it there under Konnekt and say yes. Both need this
+  version: 1.23 here, 2.7 on the iPhone, 2.8 on Android.
+- **New introduction.** Shorter, with drawings, and with Konnekt and song
+  editing in it.
+- **Cards and pop-ups are solid now.** What's new, Konnekt, menus, messages and
+  the queue were see-through, and hard to read on some computers, Linux above
+  all.
+
 ## 1.22.0 — 2026-12-26
 
 ### 2026-12-26 18:30 — Konnekt

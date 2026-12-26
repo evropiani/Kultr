@@ -3,8 +3,9 @@
    --------------------------------------------------------------------------
    Cream is flat: a panel is one colour (paper on cream, a lifted charcoal in
    dark), a hairline edge and a soft shadow. No accent wash, no specular rim.
-   What floats over the content (the player bar, menus, the queue) keeps a
-   blur, so music artwork scrolling under it still softens.
+   What floats over the content (dialogs, menus, messages, the queue) is solid:
+   a see-through dialog can't blur the page through its own scrim, and some
+   computers draw no blur at all, so its text ran into the text behind it.
    ========================================================================== */
 
 .glass {
@@ -20,6 +21,11 @@
 
 .glass-strong {
   background: var(--glass-tint-strong);
+}
+.glass-float {
+  background: var(--float);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* Night mode: black panels, told apart by their edges alone. */

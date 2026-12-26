@@ -1966,6 +1966,9 @@
   color: var(--ink-2);
   line-height: 1.55;
 }
+.devices__text strong {
+  color: var(--ink);
+}
 .devices__list .devices__text {
   padding: 8px;
 }
@@ -2378,13 +2381,35 @@ p.devices__status {
     padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
 }
+.login__mark {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  fill: none;
+  stroke: #e8590c;
+  stroke-width: 49;
+  stroke-linejoin: round;
+}
+.login__title {
+  margin-top: -4px;
+  font-size: 24px;
+  text-align: center;
+}
 .login__card {
-  width: min(440px, 100%);
+  flex: none;
+  width: min(420px, 100%);
   padding: 30px;
   border-radius: var(--r-xl);
   display: grid;
   gap: 16px;
 }
+.login__hint {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.55;
+}
+
+/* Shared with dialogs and the error page. */
 .login__brand {
   display: grid;
   justify-items: center;
@@ -2423,48 +2448,285 @@ p.devices__status {
 :root[data-theme='light'] .login__error {
   color: #a3241c;
 }
-.login__hint {
-  font-size: 12px;
-  color: var(--ink-3);
-  line-height: 1.6;
+
+/* The card that grows: one step is open, the settled ones are lines above it. */
+.login__card.login__steps {
+  padding: 6px 24px;
+  gap: 0;
 }
-.login__profiles {
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.step__line,
+.step__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    grid-template-rows 380ms var(--ease-glide),
+    opacity 200ms var(--ease-out),
+    visibility 0s 380ms;
+}
+.step__line > div,
+.step__body > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.step[data-done='true'] > .step__line,
+.step[data-open='true'] > .step__body {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  opacity: 1;
+  transition:
+    grid-template-rows 380ms var(--ease-glide),
+    opacity 280ms var(--ease-out) 100ms,
+    visibility 0s;
+}
+.step__line button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+}
+.step__line svg {
+  flex: none;
+  color: var(--accent);
+}
+.step__line path {
+  stroke-dasharray: 24;
+}
+.step[data-done='true'] .step__line path {
+  animation: tick-draw 320ms var(--ease-out) 160ms backwards;
+}
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+.step__line span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.step__line small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.step__line em {
+  flex: none;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--accent);
+}
+.step__in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  /* The focus ring of a field needs a little room at the sides. */
+  margin: 0 -3px;
+  padding: 20px 3px 22px;
+}
+.step__in h2 {
+  font-size: 20px;
+  line-height: 1.2;
+  text-align: left;
+}
+.step__in .field {
+  height: 50px;
+  padding-right: 6px;
+}
+.step__in .field input {
+  min-width: 0;
+  height: 100%;
+  font-size: 16px;
+}
+.login__go {
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+  font-size: 15px;
+}
+.login__text {
+  justify-self: center;
+  padding: 6px 10px;
+  border-radius: var(--r-xs);
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.login__text:hover {
+  background: var(--sand);
+}
+.login__problem {
+  color: #a3241c;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+:root[data-theme='dark'] .login__problem {
+  color: #ffb3ae;
+}
+.login__switch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.login__switch > span {
+  flex: 1;
+}
+.login__switch small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.login__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.login__more svg,
+.login__other svg:last-child {
+  transition: transform var(--dur) var(--ease-glide);
+}
+.login__more[aria-expanded='true'] svg,
+.login__other[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.login__advanced {
+  display: grid;
+  gap: 14px;
+}
+.login__code {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  user-select: all;
+}
+.login__waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 120px;
+  text-align: center;
+}
+
+/* Other ways in, quieter, under the card. */
+.login__others {
   display: grid;
   gap: 6px;
+  width: min(420px, 100%);
+  flex: none;
+  animation: fade-in 260ms var(--ease-out);
 }
+.login__other,
 .login__profile {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--r-sm);
-  background: var(--glass-tint);
+  gap: 11px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: var(--r-md);
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.login__other:hover,
+.login__profile:hover {
+  background: var(--sand);
+  color: var(--ink);
+}
+.login__other svg,
+.login__profile svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.login__other span,
+.login__profile span {
+  flex: 1;
+  min-width: 0;
+}
+.login__profiles h2 {
+  padding: 6px 24px;
   font-size: 13px;
   text-align: left;
-  width: 100%;
+  color: var(--ink-3);
 }
-.login__profile:hover {
-  background: var(--glass-tint-strong);
+.login__profile {
+  min-height: 52px;
 }
 .login__profile small {
   display: block;
   color: var(--ink-3);
-  font-size: 11.5px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.login__local {
+  display: grid;
+  gap: 12px;
+  padding: 6px 24px 14px;
 }
 
-/* Music on this computer, beside a server. */
-.login__local {
-  gap: 12px;
+/* "Welcome, Mia", with covers from the library behind it. */
+.hello {
+  display: grid;
+  justify-items: center;
+  gap: 28px;
+  width: min(460px, 100%);
 }
-.login__local-head {
-  display: flex;
-  align-items: center;
+.hello__covers {
+  display: grid;
+  grid-template-columns: repeat(var(--covers, 4), minmax(0, 104px));
+  justify-content: center;
   gap: 10px;
-  color: var(--accent);
+  width: 100%;
 }
-.login__local-head h2 {
-  font-size: 15px;
-  color: var(--ink);
+.hello__covers img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  background: var(--sand);
+  animation: hello-in 520ms var(--ease-glide) backwards;
+}
+@keyframes hello-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+}
+.hello__name {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .local-chooser {
   display: grid;
@@ -2532,6 +2794,8 @@ p.devices__status {
     margin: 0;
     z-index: 45;
     border-radius: 0 var(--r-xl) var(--r-xl) 0;
+    /* It lies over the page here, so solid like the dialogs. */
+    background: var(--float);
     transform: translateX(-102%);
     transition: transform var(--dur) var(--ease-out);
     padding-top: calc(16px + var(--safe-top));
@@ -3538,6 +3802,7 @@ p.devices__status {
 
 /* Above everything: only the K, dead centre, and the button under it. */
 .start {
+  --draw: 950ms;
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -3546,7 +3811,8 @@ p.devices__status {
   justify-items: center;
   background: var(--bg);
 }
-/* The same size and place as in index.html, where it shows first. */
+/* The same size, place and drawing as in index.html, which begins with it
+   when Kultr takes long to load; --draw-from then says how far it is. */
 .start__mark {
   grid-row: 2;
   width: clamp(120px, 24vmin, 210px);
@@ -3554,6 +3820,16 @@ p.devices__status {
   stroke: #e8590c;
   stroke-width: 49;
   stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.start__mark path {
+  stroke-dasharray: 1 2;
+  animation: start-draw var(--draw) cubic-bezier(0.45, 0, 0.55, 1) var(--draw-from, 0ms) backwards;
+}
+@keyframes start-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
 }
 .start__go {
   grid-row: 3;
@@ -3568,7 +3844,8 @@ p.devices__status {
   font-weight: 650;
   letter-spacing: -0.005em;
   white-space: nowrap;
-  animation: start-go-in 420ms var(--ease-out) 160ms backwards;
+  /* Once the K is there. */
+  animation: start-go-in 420ms var(--ease-out) calc(var(--draw-from, 0ms) + var(--draw)) backwards;
   transition:
     background-color var(--dur-fast) var(--ease-out),
     transform var(--dur-fast) var(--ease-spring);
@@ -3583,6 +3860,15 @@ p.devices__status {
   from {
     opacity: 0;
     transform: translateY(8px);
+  }
+}
+:root[data-motion='reduced'] :is(.start__go, .start__mark path) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .start__go,
+  .start__mark path {
+    animation: none;
   }
 }
 /* A second (START_FADE_MS), and Kultr can be used from its first moment. */
@@ -3654,14 +3940,31 @@ p.devices__status {
   max-width: 440px;
   margin: 0 auto;
 }
-.welcome__icon {
-  width: 68px;
-  height: 68px;
-  border-radius: 20px;
-  display: grid;
-  place-items: center;
-  background: var(--sand);
-  color: var(--accent);
+.welcome > * {
+  animation: fade-in 260ms var(--ease-out);
+}
+.welcome__drawing {
+  width: 200px;
+  height: 130px;
+  margin-bottom: 6px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.welcome__drawing .quiet {
+  stroke: var(--ink-3);
+  opacity: 0.55;
+}
+.welcome__drawing .full {
+  fill: var(--accent);
+}
+.welcome__drawing .hollow {
+  stroke: var(--float);
+}
+.welcome__drawing .knobs {
+  fill: var(--float);
 }
 .welcome h2 {
   font-size: 22px;
@@ -4034,7 +4337,7 @@ p.devices__status {
   z-index: 3;
   margin: -22px -22px 12px;
   padding: 16px 22px 12px;
-  background: var(--glass-tint-strong);
+  background: var(--float);
   border-bottom: 1px solid var(--line);
 }
 .editor__title {
@@ -4316,7 +4619,7 @@ fieldset.editor__details {
   bottom: -22px;
   margin: 14px -22px -22px;
   padding: 12px 22px;
-  background: var(--glass-tint-strong);
+  background: var(--float);
   border-top: 1px solid var(--line);
 }
 .editor__footer .editor__center {

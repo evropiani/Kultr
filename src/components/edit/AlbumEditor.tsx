@@ -167,7 +167,7 @@ export function AlbumEditor({ edit, onClose }: { edit: AlbumEdit; onClose: () =>
   return createPortal(
     <div className="scrim editor-scrim" role="dialog" aria-modal="true" aria-label={t('Edit “%@”', album.name)}>
       <div
-        className="sheet glass glass-strong editor editor--album"
+        className="sheet glass glass-float editor editor--album"
         tabIndex={-1}
         onKeyDown={(event) => {
           event.stopPropagation()

@@ -812,7 +812,8 @@ async function ask(room: string, linkKey: Bytes, account: boolean, mine: number)
         .then(async () => {
           const message = readMessage<LinkMessage>(await lock.open(sealed))
           if (!message || mine !== turn || through !== line || now().phase !== 'asking') return
-          if (message.k === 'ask' || message.k === 'knock' || message.k === 'welcome' || message.to !== saved.id || message.q !== q) return
+          if (message.k !== 'check' && message.k !== 'allow' && message.k !== 'deny') return
+          if (message.to !== saved.id || message.q !== q) return
           if (message.k === 'check') {
             // The first answer counts: another one can't change the number.
             if (checked) return
@@ -890,7 +891,7 @@ function closeRequests(questions: string[]): void {
 }
 
 async function heardAtTheDoor(from: string, message: LinkMessage, door: Door): Promise<void> {
-  if (message.k === 'check' || message.k === 'knock' || message.k === 'welcome') return
+  if (message.k !== 'ask' && message.k !== 'allow' && message.k !== 'deny') return
   if (message.k !== 'ask') {
     // Answered on another device.
     if (doors.get(message.q)?.id === message.to) closeRequests([message.q])

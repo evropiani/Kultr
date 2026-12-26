@@ -37,11 +37,15 @@ async function open(page, path) {
 
 async function signIn(page) {
   await open(page, '/login')
+  // One question at a time; the welcome at the end goes by itself.
   await page.locator('#server').fill(server)
+  await page.keyboard.press('Enter')
+  await page.locator('.step[data-open=true] #username').fill('demo')
+  await page.keyboard.press('Enter')
+  await page.locator('.step[data-open=true] #password').fill('demo')
+  await button(page, 'Advanced options').click()
   await page.locator('#label').fill('Living room')
-  await page.locator('#username').fill('demo')
-  await page.locator('#password').fill('demo')
-  await page.locator('form.login__card button[type=submit]').first().click()
+  await page.keyboard.press('Enter')
   await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 30_000 })
   await skipTour(page)
   const sync = page.getByRole('button', { name: 'Sync my library' })
@@ -222,10 +226,14 @@ async function signedOut() {
   const page = await context.newPage()
   await shot(page, 'login', async () => {
     await open(page, '/login')
-    await page.locator('#server').fill('https://music.example.com')
-    await page.locator('#label').fill('Living room')
-    await page.locator('#username').fill('demo')
-    await page.locator('#password').fill('demopass')
+    await page.route('https://music.example.com/**', (route) =>
+      route.fulfill({ json: { 'subsonic-response': { status: 'failed', version: '1.16.1', type: 'navidrome', serverVersion: '0.58.0', error: { code: 10 } } }, headers: { 'Access-Control-Allow-Origin': '*' } }),
+    )
+    await page.locator('#server').fill('music.example.com')
+    await page.keyboard.press('Enter')
+    await page.locator('.step[data-open=true] #username').fill('demo')
+    await page.keyboard.press('Enter')
+    await page.locator('.step[data-open=true] #password').fill('demopass')
     await page.waitForTimeout(2500)
     await dismissToasts(page)
     await page.mouse.click(5, 5)

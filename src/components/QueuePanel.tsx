@@ -37,7 +37,7 @@ export function QueuePanel() {
   const waiting = karousel && player.repeat === 'off' && firstKarousel < 0 && !foreign
 
   return (
-    <aside className="queue glass glass-strong" ref={ref} aria-label={t("Play queue")} data-leaving={leaving}>
+    <aside className="queue glass glass-float" ref={ref} aria-label={t("Play queue")} data-leaving={leaving}>
       <header className="queue__head">
         <h3>{t("Queue")}</h3>
         <span className="badge">{player.queue.length}</span>

@@ -153,8 +153,9 @@ sed -i 's|http://host.docker.internal:4533|http://192.168.1.10:4533|' docker-com
 docker compose up -d --force-recreate
 ```
 
-On the login screen, **leave the server field blank** and enter your Navidrome
-username and password. (Blank works because Kultr is proxying Navidrome for you
+Kultr finds the server by itself and asks for your Navidrome username and
+password. If it asks for the address, **leave the server field blank** and
+choose **Continue**. (Blank works because Kultr is proxying Navidrome for you
 — see [Why the server field can be blank](#why-the-server-field-can-be-blank).)
 
 ### B. Docker, Navidrome + Kultr together
@@ -491,7 +492,8 @@ of a settings export.
 - Your password is kept in this browser, because Subsonic authentication needs
   it to hash a token on every request. Turn off **Stay signed in** and it is
   dropped when you close the tab. It is never sent anywhere except your own
-  server.
+  server, and to a device of yours that you
+  [sign in with a code](docs/KONNEKT.md#signing-in-with-a-code).
 - The library mirror, InjeKt analysis and this browser's own play history live
   in IndexedDB. **Settings → Reset Kultr** erases the lot.
 - Play counts and last-played times live on your Navidrome server, which is

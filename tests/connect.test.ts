@@ -7,6 +7,7 @@ import { createECDH, createHash } from 'node:crypto'
 import vectors from './connect-vectors.json'
 import {
   addressOfCode,
+  addressOfLoginCode,
   boxFor,
   checkAnswer,
   checkNumber,
@@ -15,11 +16,14 @@ import {
   doorOfCode,
   fromBase64url,
   Lock,
+  loginSecret,
   newCode,
   newKeyPair,
   openBox,
+  openLogin,
   readCode,
   roomOf,
+  sealLogin,
   showCode,
   showNumber,
   toBase64url,
@@ -28,7 +32,7 @@ import {
   type KeyPair,
 } from '@/connect/crypto'
 import { Doorkeeper, QUESTIONS, stepAt, timely } from '@/connect/door'
-import { findSongs, isVisiting, placeOf, readMessage, refOf, songOf, visitingSong, visitRefOf, windowOf, wireId, WINDOW, type SongRef } from '@/connect/protocol'
+import { findSongs, isVisiting, placeOf, readLogin, readMessage, refOf, songOf, visitingSong, visitRefOf, windowOf, wireId, WINDOW, type SongRef } from '@/connect/protocol'
 import type { Song } from '@/api/types'
 
 let failures = 0
@@ -94,6 +98,18 @@ async function main() {
   const host = await keyPair('host')
   const secrets = await Promise.all([visitSecret(asker, host.pub, asker.pub, host.pub, door.linkKey), visitSecret(host, asker.pub, asker.pub, host.pub, door.linkKey)])
   assert('and both ends work out the same secret', secrets.every((one) => toBase64url(one) === vectors.visitSecret) && host.pub === vectors.hostPub, `-> ${host.pub} ${secrets.map(toBase64url).join(' ')}`)
+
+  const loginCode = newCode('login')
+  assert('a code that signs in is ten letters', loginCode.length === 10 && readCode(showCode(loginCode).toLowerCase())?.kind === 'login' && showCode('ABCDE23456') === 'ABCDE-23456')
+  assert('and its QR code reads as the code', readCode(addressOfLoginCode(loginCode))?.code === loginCode)
+  const loginDoor = await doorOfCode(vectors.loginCode, 'login')
+  assert('it opens the same door', loginDoor.room === vectors.loginRoom && toBase64url(loginDoor.linkKey) === vectors.loginLinkKey, `-> ${loginDoor.room} ${toBase64url(loginDoor.linkKey)}`)
+  const logins = await Promise.all([loginSecret(asker, host.pub, asker.pub, host.pub, loginDoor.linkKey), loginSecret(host, asker.pub, asker.pub, host.pub, loginDoor.linkKey)])
+  assert('both ends work out the same secret for the login', logins.every((one) => toBase64url(one) === vectors.loginSecret), `-> ${logins.map(toBase64url).join(' ')}`)
+  const loginBox = await sealLogin(logins[0], loginDoor.room, vectors.login, seed('nonce').slice(0, 12))
+  assert('the login is locked the same', loginBox === vectors.loginBox, `-> ${loginBox}`)
+  assert('and opens on the other end only', JSON.stringify(readLogin(await openLogin(logins[1], loginDoor.room, vectors.loginBox))) === JSON.stringify(vectors.login) && (await openLogin(seed('other'), loginDoor.room, vectors.loginBox)) === null && (await openLogin(logins[1], door.room, vectors.loginBox)) === null)
+  assert('a login needs an address and a name', readLogin({ url: 'javascript:1', user: 'a', pass: 'b' }) === null && readLogin({ url: 'https://x', user: '', pass: 'b' }) === null && readLogin({ url: 'https://x', user: 'a' }) === null && readLogin({ url: 'https://x', user: 'a', pass: '', auth: 'odd' })?.auth === 'token')
   assert('from letters that can’t be mixed up', CODE_ALPHABET.length === 32 && !/[01IO]/.test(CODE_ALPHABET))
   const bytes = seed('any')
   assert('base64url goes both ways', toBase64url(fromBase64url(toBase64url(bytes))) === toBase64url(bytes))
@@ -162,6 +178,8 @@ async function main() {
   ]
   const pub = 'B'.repeat(87)
   const visit = [{ ...at, k: 'knock', pub }, { ...at, k: 'welcome', to: pub, pub }, { ...base, k: 'bye' }, { ...base, k: 'nap' }, { ...base, k: 'art', id: '1' }, { ...base, k: 'pic', id: '1' }, { ...base, k: 'rtc', to: 'x', c: 1, o: 'sdp' }, { ...base, k: 'cmd', to: 'y', c: 1, do: 'give' }]
+  const passing = [{ ...at, k: 'login', to: pub, box: 'x' }, { ...at, k: 'login', to: pub }, { ...at, k: 'used', to: pub, ok: true }]
+  assert('and when a login is passed on', passing.every((step) => readMessage(step) !== null) && readMessage({ ...at, k: 'used', to: pub }) === null)
   assert('what is said on a visit', visit.every((step) => readMessage(step) !== null))
   assert('the steps of being let in', steps.every((step) => readMessage(step) !== null))
   const wrong = [{ ...at, k: 'ask' }, { ...at, k: 'ask', q: 'short' }, { ...at, k: 'ask', q: key, pub: 'p' }, { ...base, k: 'check', to: 'i', q: key, a: 'x', t: 5 }, { ...base, k: 'allow', to: 'i', pub: 'p', box: 'b' }]

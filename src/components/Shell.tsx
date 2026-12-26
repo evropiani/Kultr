@@ -454,7 +454,7 @@ export function Toasts() {
         return (
           <div
             key={toast.id}
-            className="toast glass glass-strong"
+            className="toast glass glass-float"
             data-kind={toast.kind}
             data-leaving={Boolean(toast.leaving)}
           >

@@ -1,36 +1,39 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Infinity as InfinityIcon, Library, Palette, Search, Sparkles } from 'lucide-react'
 import { useSettings, WAS_INSTALLED } from '@/store/settings'
+import { desktop } from '@/local/folders'
 import { Modal } from './ui'
+import { WelcomeDrawing } from './WelcomeDrawing'
 import { t } from '@/i18n'
 
 const SLIDES = [
   {
-    icon: Library,
-    title: 'Welcome to Kultr',
-    text: 'Your whole library is kept right here, so browsing and search are instant and work without a connection. Check for updates in the top bar brings in anything new.',
+    drawing: 'mix',
+    title: 'Mixes like a DJ',
+    text: 'InjeKt finds the tempo and key of every song and blends it into the next one on the beat. Click Next to skip, or hold it to mix into the next song right away.',
   },
   {
-    icon: Sparkles,
-    title: 'It mixes like a DJ',
-    text: 'Crossfade, gapless albums, and InjeKt: tempo-matched blends that land on the beat, with a bass swap. Click Next to skip, or hold it to mix into the next track now.',
+    drawing: 'konnekt',
+    title: 'Every device, one player',
+    text: 'With Konnekt, your computer plays and your phone is the remote, or the other way round. A code is enough to play your music at a friend’s, without giving them your login.',
   },
   {
-    icon: InfinityIcon,
-    title: 'The music never runs out',
-    text: 'Tap shuffle twice for Karousel: when the queue ends, music like it keeps coming. Stations play endless mixes by tempo, energy or decade, and the energy planner builds a set from a line you draw.',
+    drawing: 'edit',
+    title: 'Make the cut',
+    text: 'Trim a long intro, cut out a part, or correct the title, cover and lyrics. If you run the server, the change is saved there too, and the original is kept for 7 days.',
+    // A browser can't change files.
+    onlyDesktop: true,
+  },
+  {
+    drawing: 'endless',
+    title: 'It never runs out',
+    text: 'Stations play endless mixes by tempo, energy or decade. Press shuffle twice for Karousel, and similar music keeps coming when your queue ends.',
     link: { to: '/stations', label: 'See the stations' },
   },
   {
-    icon: Search,
-    title: 'Just say it',
-    text: 'The search field does things too: “play Night Drive”, “shuffle” and an artist, “sleep in 30 minutes”, “mix now”, “plan an hour”. Press / from anywhere to jump to it.',
-  },
-  {
-    icon: Palette,
+    drawing: 'yours',
     title: 'Make it yours',
-    text: 'Light, dark or night mode, any accent colour, corners, borders and the playhead in Settings → Appearance; the shelves on Home in Settings → Home page.',
+    text: 'Any accent colour, light, dark or night, and your own Home page. And one tip: press / to search, or to say what you want, such as “play Night Drive” or “sleep in 30 minutes”.',
     link: { to: '/settings', label: 'Open Settings' },
   },
 ] as const
@@ -46,47 +49,46 @@ export function Welcome() {
     setSetting('hasSeenWelcome', true)
     setOpen(false)
   }
-  const slide = SLIDES[index]
-  const Icon = slide.icon
-  const last = index === SLIDES.length - 1
+  const slides = desktop() ? SLIDES : SLIDES.filter((slide) => !('onlyDesktop' in slide))
+  const slide = slides[index]
+  const last = index === slides.length - 1
 
   return (
     <Modal
       open={open}
       onClose={close}
-      title={t("%@ of %@", index + 1, SLIDES.length)}
+      title={t('%@ of %@', index + 1, slides.length)}
       footer={
         <>
           <button className="pill" style={{ marginRight: 'auto' }} onClick={close}>
-            {t("Skip")}</button>
+            {t('Skip')}
+          </button>
           {index > 0 ? (
             <button className="pill" onClick={() => setIndex(index - 1)}>
-              {t("Back")}</button>
+              {t('Back')}
+            </button>
           ) : null}
           <button className="pill pill-accent" onClick={() => (last ? close() : setIndex(index + 1))}>
-            {last ? t("Start listening") : t("Next")}
+            {last ? t('Start listening') : t('Next')}
           </button>
         </>
       }
     >
-      <div className="welcome">
-        <span className="welcome__icon">
-          <Icon size={30} />
-        </span>
+      <div className="welcome" key={slide.drawing}>
+        <WelcomeDrawing name={slide.drawing} />
         <h2>{t(slide.title)}</h2>
         <p>{t(slide.text)}</p>
-        {'link' in slide && slide.link ? (
+        {'link' in slide ? (
           <Link className="welcome__link" to={slide.link.to} onClick={close}>
             {t(slide.link.label)}
           </Link>
         ) : null}
         <div className="welcome__dots" aria-hidden="true">
-          {SLIDES.map((_, i) => (
-            <span key={i} data-on={i === index || undefined} />
+          {slides.map((each, i) => (
+            <span key={each.drawing} data-on={i === index || undefined} />
           ))}
         </div>
       </div>
     </Modal>
   )
 }
-

@@ -426,7 +426,7 @@ export function SongEditor({ song, onClose }: { song: Song; onClose: () => void 
 
   return createPortal(
     <div className="scrim editor-scrim" role="dialog" aria-modal="true" aria-label={t('Edit “%@”', title)}>
-      <div className="sheet glass glass-strong editor" ref={sheet} tabIndex={-1} onKeyDown={onKeyDown}>
+      <div className="sheet glass glass-float editor" ref={sheet} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="sheet__head">
           <h2 className="editor__title">{title}</h2>
           <button className="pill" disabled={busy} onClick={cancel}>
@@ -613,13 +613,13 @@ export function SongEditor({ song, onClose }: { song: Song; onClose: () => void 
 
         {stage.kind === 'saving' ? (
           <div className="editor__overlay">
-            <div className="editor__overlay-card glass glass-strong">
+            <div className="editor__overlay-card glass glass-float">
               <Progress text={stage.text} fraction={stage.fraction} />
             </div>
           </div>
         ) : stage.kind === 'failed' && opened ? (
           <div className="editor__overlay">
-            <div className="editor__overlay-card glass glass-strong">
+            <div className="editor__overlay-card glass glass-float">
               <TriangleAlert size={26} color="var(--warning)" />
               <p>{stage.message}</p>
               <button className="pill pill-accent" onClick={() => setStage({ kind: 'ready' })}>

@@ -34,7 +34,7 @@ export function SelectionBar() {
 
   return (
     <div
-      className="selbar glass glass-strong"
+      className="selbar glass glass-float"
       role="toolbar"
       aria-label={t("Selection actions")}
       data-leaving={leaving}
