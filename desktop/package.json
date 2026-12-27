@@ -4,7 +4,7 @@
   "version": "1.23.0",
   "description": "Kultr for Windows and Linux: a music player for Navidrome, or for the music on your computer.",
   "author": "evropiani",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "homepage": "https://github.com/evropiani/Kultr",
   "private": true,
   "main": "main.cjs",

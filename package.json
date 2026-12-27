@@ -4,7 +4,7 @@
   "version": "1.23.0",
   "type": "module",
   "description": "Kultr — a modern, minimalist web client for Navidrome with crossfade and InjeKt mixing",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "homepage": "https://github.com/evropiani/Kultr",
   "repository": {
     "type": "git",

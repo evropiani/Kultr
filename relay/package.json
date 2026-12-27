@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "The messenger behind Konnekt: passes locked messages between devices with Kultr.",
   "author": "evropiani",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "engines": {
     "node": ">=22"

@@ -3,8 +3,10 @@
 > **There are native apps:
 > [Kultr for Android](https://github.com/evropiani/Kultr_Android)** (the APK
 > from its [latest release](https://github.com/evropiani/Kultr_Android/releases/latest))
-> **and [Kultr for iOS](https://github.com/evropiani/Kultr_iOS)** (sideloaded
-> with a free Apple ID — [how](https://github.com/evropiani/Kultr_iOS/blob/main/docs/INSTALL.md)).
+> **and [Kultr for iOS](https://github.com/evropiani/Kultr_iOS)** (sideloaded:
+> cheap and by far the easiest with [FlareStore](https://flarestore.vip/r/evropiani),
+> a referral link, or free with your own Apple ID —
+> [how](https://github.com/evropiani/Kultr_iOS/blob/main/docs/INSTALL.md)).
 > The rest of this page is about installing the web app, which works on every
 > platform, and how the native apps came about.
 

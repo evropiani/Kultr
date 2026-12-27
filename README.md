@@ -528,10 +528,19 @@ the APK from its
 **iPhone: there is a native app too.**
 **[Kultr for iOS](https://github.com/evropiani/Kultr_iOS)** has the same
 behaviour, plus background playback, lock-screen and Control Center controls,
-and AirPlay. It isn't on the App Store: download the IPA from its
-[latest release](https://github.com/evropiani/Kultr_iOS/releases/latest) and
-install it with a free Apple ID (iOS 17 or later) —
-[step by step](https://github.com/evropiani/Kultr_iOS/blob/main/docs/INSTALL.md).
+and AirPlay. It needs iOS 26 or later and isn't on the App Store, so you install
+it yourself:
+
+- **Cheap:** [FlareStore](https://flarestore.vip/r/evropiani), **by far the
+  easiest method**. A few dollars for a whole year, no computer, nothing to
+  refresh. (Referral link: the price is the same for you, and evropiani gets a
+  share.)
+  [Step by step](https://github.com/evropiani/Kultr_iOS/blob/main/docs/INSTALL.md#cheap-flarestore)
+- **Free:** your own Apple ID with Sideloadly, AltStore, Impactor or SideStore,
+  refreshed every 7 days. Take the IPA from the
+  [latest release](https://github.com/evropiani/Kultr_iOS/releases/latest).
+  [Step by step](https://github.com/evropiani/Kultr_iOS/blob/main/docs/INSTALL.md#free-your-own-apple-id)
+
 A settings file exported from any Kultr opens in the others.
 
 **Or skip the apps:** Kultr is a PWA, so **Share → Add to Home Screen** on iOS,
@@ -619,4 +628,11 @@ on Discord, [@evropiani](https://discord.com/users/319246364246540288).
 
 ## License
 
-[Apache 2.0](LICENSE).
+GNU Affero General Public License v3.0, see [LICENSE](LICENSE). You may use,
+change and share Kultr. Whoever passes a changed version on, or lets others use
+it over a network, has to share its code under the same license. Up to version
+1.23.0, Kultr was under the Apache License 2.0.
+
+The license covers the code, not the names “evropiani” and “Kultr” or their
+logos and icons. If you publish a version of your own, give it another name and
+icon.

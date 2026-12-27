@@ -9,7 +9,7 @@
     <name>evropiani</name>
   </developer>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>Apache-2.0</project_license>
+  <project_license>AGPL-3.0-only</project_license>
   <description>
     <p>Kultr plays the music on your Navidrome server, or the music on your computer without any server. Your whole library is kept on the device, so browsing and search are instant, and everything is inside the app: it opens and plays your own files with no internet connection.</p>
     <p xml:lang="de">Kultr spielt die Musik auf deinem Navidrome-Server, oder die Musik auf deinem Computer ganz ohne Server. Deine ganze Mediathek liegt auf dem Gerät, darum gehen Stöbern und Suchen sofort, und alles steckt in der App: Sie öffnet sich und spielt deine eigenen Dateien ohne Internetverbindung.</p>
