@@ -1,7 +1,7 @@
 {
   "name": "kultr-desktop",
   "productName": "Kultr",
-  "version": "1.24.0",
+  "version": "1.24.1",
   "description": "Kultr for Windows and Linux: a music player for Navidrome, or for the music on your computer.",
   "author": "evropiani",
   "license": "AGPL-3.0-only",
@@ -135,6 +135,9 @@
   "overrides": {
     "app-builder-lib": {
       "semver": "^7.8.6"
-    }
+    },
+    "minimatch@^9": "^11.0.8",
+    "minimatch@^10": "^11.0.8",
+    "tar": "^8.2.2"
   }
 }

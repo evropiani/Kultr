@@ -7,6 +7,14 @@ only fixed.
 
 ---
 
+## 1.24.1 — 2026-12-28
+
+### 2026-12-28 12:37 — Safer build tools
+
+- **The apps for Linux and Windows are built with newer tools.** Two packages
+  used to build them had known security problems. They were never part of Kultr
+  itself, so nothing changes in the app.
+
 ## 1.24.0 — 2026-12-28
 
 ### 2026-12-28 10:48 — A folder for each album, and every song as it downloads
