@@ -459,6 +459,8 @@ handleDownloads('kultr:downloads-pick', async () => {
   return { path: chosen, name: path.basename(chosen) || chosen }
 })
 handleDownloads('kultr:downloads-list', (root) => downloads.list(forDownloads(root)))
+handleDownloads('kultr:downloads-check', (root) => downloads.check(forDownloads(root)))
+handleDownloads('kultr:downloads-move', (root, from, to) => downloads.move(forDownloads(root), from, to))
 handleDownloads('kultr:downloads-write', (root, name, bytes) => downloads.write(forDownloads(root), name, bytes))
 handleDownloads('kultr:downloads-remove', (root, name) => downloads.remove(forDownloads(root), name))
 

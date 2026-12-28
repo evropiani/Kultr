@@ -29,10 +29,16 @@ export interface DirectoryHandle {
   kind: 'directory'
   name: string
   getFileHandle(name: string, options?: { create?: boolean }): Promise<FileHandle>
+  getDirectoryHandle?(name: string, options?: { create?: boolean }): Promise<DirectoryHandle>
   removeEntry(name: string, options?: { recursive?: boolean }): Promise<void>
   queryPermission?(options?: PermissionMode): Promise<PermissionState>
   requestPermission?(options?: PermissionMode): Promise<PermissionState>
   values(): AsyncIterableIterator<DirectoryHandle | FileHandle>
+  /** Kultr's own, in the desktop app: takes "folder/file" as a name everywhere, and can do these two. */
+  whole?: {
+    list(): Promise<string[]>
+    move(from: string, to: string): Promise<void>
+  }
 }
 
 export interface FileHandle {
@@ -78,7 +84,7 @@ function desktopHandle({ path, name }: DesktopFolder): DirectoryHandle | null {
         const response = await fetch(bridge.fileUrl(path, file))
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const blob = await response.blob()
-        return new File([blob], file, { type: blob.type })
+        return new File([blob], file.split('/').pop()!, { type: blob.type })
       },
       async createWritable() {
         const parts: BlobPart[] = []
@@ -90,10 +96,14 @@ function desktopHandle({ path, name }: DesktopFolder): DirectoryHandle | null {
     }),
     removeEntry: (file) => files.remove(path, file),
     // Nothing to ask for, but the folder can be gone: a drive that isn't plugged in.
-    queryPermission: () => files.list(path).then(() => 'granted' as const, () => 'denied' as const),
-    requestPermission: () => files.list(path).then(() => 'granted' as const, () => 'denied' as const),
+    queryPermission: () => files.check(path).then(() => 'granted' as const, () => 'denied' as const),
+    requestPermission: () => files.check(path).then(() => 'granted' as const, () => 'denied' as const),
     async *values() {
       for (const file of await files.list(path)) yield await this.getFileHandle(file)
+    },
+    whole: {
+      list: () => files.list(path),
+      move: (from, to) => files.move(path, from, to),
     },
   }
 }
@@ -179,19 +189,27 @@ function safe(part: string): string {
     .slice(0, 80)
 }
 
+/** A name that works as a folder everywhere: Windows drops a dot at the end, and a dot in front hides it on Linux. */
+const asFolder = (name: string) => name.replace(/^[. ]+|[. ]+$/g, '') || 'Unknown'
+
 /**
- * A stable, readable file name for a track.
+ * Where a track goes: a folder for its album, and a stable, readable file name
+ * in it, "Artist - Album/01 Title [id].mp3".
+ *
+ * `albumArtist` is whose album it is. The track's own artist won't do when it
+ * is known: an album with guests on it would fall apart into several folders.
  *
  * The song id is appended so two tracks that would otherwise collide (same
  * artist, album and title across different releases) cannot overwrite each
  * other, and so a file can be found again from the id alone.
  */
-export function fileNameFor(song: Song, extension?: string): string {
+export function fileNameFor(song: Pick<Song, 'id' | 'title' | 'artist' | 'album' | 'track' | 'discNumber' | 'suffix'>, albumArtist?: string, extension?: string): string {
   const ext = (extension || song.suffix || 'mp3').replace(/^\./, '')
-  const track = song.track ? String(song.track).padStart(2, '0') + ' ' : ''
+  const disc = song.discNumber && song.discNumber > 1 ? `${song.discNumber}-` : ''
+  const track = song.track ? `${disc}${String(song.track).padStart(2, '0')} ` : ''
   const end = ` [${song.id}].${ext}`
-  const name = `${safe(song.artist ?? 'Unknown Artist')} - ${safe(song.album ?? 'Unknown Album')} - ${track}${safe(song.title)}`
-  return fit(name, 255 - bytesOf(end)) + end
+  const folder = `${safe(albumArtist || song.artist || 'Unknown Artist')} - ${safe(song.album ?? 'Unknown Album')}`
+  return `${asFolder(fit(folder, 255))}/${fit(track + safe(song.title), 255 - bytesOf(end))}${end}`
 }
 
 const bytesOf = (text: string) => new TextEncoder().encode(text).length
@@ -204,12 +222,20 @@ function fit(name: string, room: number): string {
   return letters.join('').trim()
 }
 
+/** The folder a file is in and what it is called there, for a name like "folder/file". */
+async function placeOf(root: DirectoryHandle, name: string, create = false): Promise<{ folder: DirectoryHandle; file: string }> {
+  const cut = name.lastIndexOf('/')
+  if (root.whole || cut < 0 || !root.getDirectoryHandle) return { folder: root, file: name }
+  return { folder: await root.getDirectoryHandle(name.slice(0, cut), { create }), file: name.slice(cut + 1) }
+}
+
 export async function writeToFolder(
   handle: DirectoryHandle,
   name: string,
   blob: Blob,
 ): Promise<void> {
-  const file = await handle.getFileHandle(name, { create: true })
+  const place = await placeOf(handle, name, true)
+  const file = await place.folder.getFileHandle(place.file, { create: true })
   const writable = await file.createWritable()
   try {
     await writable.write(blob)
@@ -226,7 +252,8 @@ export async function readFromFolder(
   name: string,
 ): Promise<File | null> {
   try {
-    const file = await handle.getFileHandle(name)
+    const place = await placeOf(handle, name)
+    const file = await place.folder.getFileHandle(place.file)
     return await file.getFile()
   } catch {
     return null
@@ -236,19 +263,29 @@ export async function readFromFolder(
 /** Deletes a file from the folder. True when it is gone, also when it was gone already. */
 export async function deleteFromFolder(handle: DirectoryHandle, name: string): Promise<boolean> {
   try {
-    await handle.removeEntry(name)
+    const place = await placeOf(handle, name)
+    await place.folder.removeEntry(place.file)
+    // An album folder goes with its last song; with anything left in it, this fails.
+    if (place.folder !== handle) await handle.removeEntry(name.slice(0, name.lastIndexOf('/'))).catch(() => {})
     return true
   } catch (err) {
     return (err as Error)?.name === 'NotFoundError'
   }
 }
 
-/** Every file name currently in the folder, for reconciling what is downloaded. */
+/** Every file currently in the folder and its album folders, for reconciling what is downloaded. */
 export async function listFolder(handle: DirectoryHandle): Promise<Set<string>> {
   const names = new Set<string>()
   try {
+    if (handle.whole) return new Set(await handle.whole.list())
     for await (const entry of handle.values()) {
       if (entry.kind === 'file') names.add(entry.name)
+      else
+        try {
+          for await (const inside of entry.values()) if (inside.kind === 'file') names.add(`${entry.name}/${inside.name}`)
+        } catch {
+          /* a folder that may not be read holds none of Kultr's songs */
+        }
     }
   } catch {
     /* permission withdrawn */

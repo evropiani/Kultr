@@ -161,10 +161,19 @@ there are two choices:
 
 - **This browser** — works everywhere. The files live in IndexedDB and only
   Kultr can reach them, and the browser may evict them if storage runs short.
-- **A folder** — you pick a folder once and files land there named
-  `Artist - Album - 01 Title [id].ext`, so anything else on your machine can
-  play them too. Chromium browsers only; Firefox and Safari have no way to
-  grant a web page access to a folder.
+- **A folder** — you pick a folder once and the files land there. Chromium
+  browsers only; Firefox and Safari have no way to grant a web page access to a
+  folder.
+
+In a folder every album gets its own: `Artist - Album/01 Title [id].ext`. The
+artist is the album's, so songs with guests stay together, and a second disc's
+songs start with `2-01`. Anything else on your machine can play the files too.
+Up to 1.23.1 all songs were in the folder itself; the app for Linux and Windows
+moves those into their album folders when it starts, without downloading them
+again. In a browser they stay where they are and play on.
+
+While songs download, the Offline page lists every one of them with its own
+progress: what is loading, what failed and why, what is next and what is done.
 
 A web page cannot be given an arbitrary path — it can only write where someone
 has explicitly pointed it through a file dialog. That is why this is a picker

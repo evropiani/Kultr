@@ -9,11 +9,13 @@ import {
   ensureFolderPermission,
 } from '@/lib/filesystem'
 import {
+  arrangeDownloads,
   downloadForOfflineBatch,
   NoFolderChosenError,
   pendingDownloads,
   removeOfflineBatch,
   type OfflineProgress,
+  type SongDownload,
 } from '@/sync/offline'
 import { settings } from './settings'
 import { useToast } from './ui'
@@ -23,6 +25,10 @@ import { t } from '@/i18n'
 interface OfflineState {
   running: boolean
   progress: OfflineProgress | null
+  /** Every song of the running download, or of the last one if songs failed in it. In the order they are fetched. */
+  downloads: Map<string, SongDownload>
+  /** Goes up when a song starts, ends or fails, but not with every bit of it that arrives. */
+  turn: number
   /** Ids of every track that has audio stored, for tick marks in lists. */
   ids: Set<string>
   usage: { count: number; bytes: number }
@@ -34,6 +40,10 @@ interface OfflineState {
   download: (songs: Song[], label?: string) => Promise<void>
   remove: (songIds: string[]) => Promise<void>
   cancel: () => void
+  /** Take the songs that failed off the page. */
+  clearDownloads: () => void
+  /** Downloads from older versions move into album folders. */
+  arrange: () => Promise<void>
   /** `own` is the folder Kultr makes itself, in the desktop app. */
   chooseDestination: (destination: 'browser' | 'folder' | 'own') => Promise<void>
   dismissPrompt: () => void
@@ -42,6 +52,8 @@ interface OfflineState {
 export const useOffline = create<OfflineState>((set, get) => ({
   running: false,
   progress: null,
+  downloads: new Map(),
+  turn: 0,
   ids: new Set(),
   usage: { count: 0, bytes: 0 },
   controller: null,
@@ -99,12 +111,23 @@ export const useOffline = create<OfflineState>((set, get) => ({
     }
 
     const controller = new AbortController()
-    set({ running: true, controller, progress: null })
+    set({ running: true, controller, progress: null, downloads: new Map(), turn: 0 })
 
     try {
       const summary = await downloadForOfflineBatch(songs, {
         signal: controller.signal,
         onProgress: (progress) => set({ progress }),
+        onQueue: (queue) =>
+          set({ downloads: new Map(queue.map((song) => [song.id, { song, state: 'waiting', received: 0, total: song.size ?? 0 }])), turn: 1 }),
+        onSong: (id, change) =>
+          set(({ downloads, turn }) => {
+            const before = downloads.get(id)
+            if (!before) return {}
+            return {
+              downloads: new Map(downloads).set(id, { ...before, ...change }),
+              turn: change.state && change.state !== before.state ? turn + 1 : turn,
+            }
+          }),
       })
       await get().refresh()
 
@@ -138,7 +161,9 @@ export const useOffline = create<OfflineState>((set, get) => ({
           .show(err instanceof Error ? err.message : String(err), 'error')
       }
     } finally {
-      set({ running: false, controller: null })
+      // What failed stays on the page, with why. The rest is in the list of downloads now.
+      const failed = [...get().downloads].filter(([, one]) => one.state === 'failed')
+      set({ running: false, controller: null, downloads: new Map(failed), turn: get().turn + 1 })
     }
   },
 
@@ -161,6 +186,12 @@ export const useOffline = create<OfflineState>((set, get) => ({
     // The batch reports for itself once its last request has ended.
     get().controller?.abort()
   },
+
+  clearDownloads() {
+    set({ downloads: new Map(), turn: get().turn + 1 })
+  },
+
+  arrange: () => arrangeDownloads(),
 
   async chooseDestination(destination) {
     const songs = get().pending

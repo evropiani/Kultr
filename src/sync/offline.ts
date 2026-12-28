@@ -5,6 +5,7 @@ import {
   allOfflineInfo,
   deleteOffline,
   deleteOfflineInfo,
+  getAlbum,
   getOffline,
   getSongs,
   offlineIds,
@@ -22,6 +23,7 @@ import {
   writeToFolder,
   type DirectoryHandle,
 } from '@/lib/filesystem'
+import { moveIntoAlbums } from './arrange'
 import { settings } from '@/store/settings'
 import { useAuth } from '@/store/auth'
 import { t } from '@/i18n'
@@ -52,9 +54,22 @@ export interface OfflineSummary extends OfflineProgress {
   destination: 'browser' | 'folder'
 }
 
+/** One song of a running download, as the Offline page shows it. */
+export interface SongDownload {
+  song: Song
+  state: 'waiting' | 'loading' | 'done' | 'failed'
+  received: number
+  /** What the server said it would send; 0 when it didn't say. */
+  total: number
+  error?: string
+}
+
 export interface OfflineOptions {
   signal?: AbortSignal
   onProgress?: (progress: OfflineProgress) => void
+  /** The songs that are missing, in the order they are fetched. */
+  onQueue?: (songs: Song[]) => void
+  onSong?: (id: string, change: Partial<SongDownload>) => void
   /** Re-download even if we already have the track. */
   force?: boolean
 }
@@ -100,6 +115,8 @@ export class NoFolderChosenError extends Error {
  * without starting anything.
  */
 export async function pendingDownloads(songs: Song[]): Promise<Song[]> {
+  // Halfway through moving, files and notes don't match.
+  await arranging
   const known = new Map((await allOffline()).map((row) => [row.songId, row]))
   const destination = settings().offlineDestination
 
@@ -123,6 +140,65 @@ export async function pendingDownloads(songs: Song[]): Promise<Song[]> {
   })
 }
 
+/** Whose album a song is on, so that one with guests on it stays together. */
+async function albumArtistOf(song: Pick<Song, 'albumId'>): Promise<string | undefined> {
+  return song.albumId ? (await getAlbum(song.albumId).catch(() => undefined))?.artist : undefined
+}
+
+let arranging: Promise<void> | null = null
+
+/** Downloads from before 1.24 go into their album folders. Once per start, and before anything touches the files. */
+export function arrangeDownloads(): Promise<void> {
+  arranging ??= (async () => {
+    if (settings().offlineDestination !== 'folder') return
+    const folder = await getStoredFolder()
+    if (!folder?.whole || !(await ensureFolderPermission(folder))) return
+    const rows = (await allOffline()).filter((row) => row.destination === 'folder' && row.fileName && !row.fileName.includes('/'))
+    if (!rows.length) return
+    const songs = new Map((await getSongs(rows.map((row) => row.songId))).map((song) => [song.id, song]))
+    const infos = await allOfflineInfo()
+    const { moved, failed } = await moveIntoAlbums(
+      folder,
+      rows,
+      async (row) => {
+        const extension = /\.(\w+)$/.exec(row.fileName!)?.[1]
+        const song = songs.get(row.songId)
+        if (song) return fileNameFor(song, await albumArtistOf(song), extension)
+        // No longer in the library: what was noted when it was downloaded.
+        const info = infos.get(row.songId)
+        return info ? fileNameFor({ ...info, id: row.songId }, undefined, extension) : null
+      },
+      saveOffline,
+    )
+    console.info(`[kultr] ${moved} download(s) moved into album folders, ${failed} left where they were`)
+  })().catch((err) => {
+    // Everything still plays from where it is; the next start tries again.
+    console.warn('[kultr] could not sort the downloads into albums', err)
+  })
+  return arranging
+}
+
+/** The whole answer, telling `onBytes` how much of it is there as it comes in. */
+async function readAll(response: Response, onBytes: (received: number) => void): Promise<Blob> {
+  if (!response.body) return response.blob()
+  const reader = response.body.getReader()
+  const parts: BlobPart[] = []
+  let received = 0
+  let told = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value as BlobPart)
+    received += value.byteLength
+    // A few times a second is as often as anyone can see it move.
+    if (performance.now() - told > 200) {
+      told = performance.now()
+      onBytes(received)
+    }
+  }
+  return new Blob(parts, { type: response.headers.get('content-type') ?? '' })
+}
+
 /** Download the tracks that are not already available offline. */
 export async function downloadForOfflineBatch(
   songs: Song[],
@@ -131,6 +207,7 @@ export async function downloadForOfflineBatch(
   const config = settings()
   const destination = config.offlineDestination
   const errors: string[] = []
+  await arrangeDownloads()
 
   let folder: DirectoryHandle | null = null
   if (destination === 'folder') {
@@ -154,6 +231,7 @@ export async function downloadForOfflineBatch(
   // Skipped tracks are already accounted for.
   progress.done = skipped
   options.onProgress?.({ ...progress })
+  options.onQueue?.(queue)
 
   const client = getClient()
   const owner = useAuth.getState().activeId ?? undefined
@@ -170,6 +248,7 @@ export async function downloadForOfflineBatch(
       const song = queue[cursor++]
       progress.current = song.title
       options.onProgress?.({ ...progress })
+      options.onSong?.(song.id, { state: 'loading', total: song.size ?? 0 })
 
       try {
         const response = await fetch(client.downloadUrl(song.id), {
@@ -180,7 +259,8 @@ export async function downloadForOfflineBatch(
         // Navidrome says no with a normal answer that holds an error, not a song.
         const refused = await refusedAnswer(response)
         if (refused) throw refused
-        const blob = await response.blob()
+        const total = Number(response.headers.get('content-length')) || song.size || 0
+        const blob = await readAll(response, (received) => options.onSong?.(song.id, { received, total }))
         if (!blob.size) throw new Error(t('The server sent an empty file.'))
 
         const record: OfflineTrack = {
@@ -192,7 +272,7 @@ export async function downloadForOfflineBatch(
         }
 
         if (destination === 'folder' && folder) {
-          const name = fileNameFor(song)
+          const name = fileNameFor(song, await albumArtistOf(song))
           await writeToFolder(folder, name, blob)
           record.fileName = name
         } else {
@@ -203,6 +283,7 @@ export async function downloadForOfflineBatch(
         await putOfflineInfo([infoOf(song, owner)])
         progress.downloaded++
         progress.bytes += blob.size
+        options.onSong?.(song.id, { state: 'done', received: blob.size, total: blob.size })
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') {
           cancelled = true
@@ -210,6 +291,7 @@ export async function downloadForOfflineBatch(
         }
         progress.failed++
         errors.push(`${song.title}: ${describeError(err)}`)
+        options.onSong?.(song.id, { state: 'failed', error: describeError(err) })
       } finally {
         progress.done++
         options.onProgress?.({ ...progress })
@@ -231,6 +313,7 @@ export async function removeOfflineBatch(songIds: string[]): Promise<{ removed: 
   let removed = 0
   let kept = 0
   let folder: DirectoryHandle | null | undefined
+  await arrangeDownloads()
   // A song that got a new id on the server and was downloaded again has two
   // entries for one file. The file goes with the last of them.
   const uses = new Map<string, number>()

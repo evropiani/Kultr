@@ -817,7 +817,7 @@ export function Settings() {
           hint={
             downloadsTo !== 'browser'
               ? settings.offlineFolderName
-                ? t("Saving to “%@”. Files are named Artist - Album - Track, so other players can read them.", settings.offlineFolderName)
+                ? t("Saving to “%@”, with a folder for each album. Other players can read the files too.", settings.offlineFolderName)
                 : t("No folder chosen yet — you will be asked the first time you download.")
               : t("Stored inside this browser. Works everywhere, but only Kultr can reach the files and the browser may evict them if space runs short.")
           }

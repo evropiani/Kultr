@@ -37,7 +37,7 @@ import { settings, useSettings } from '@/store/settings'
 import { Grid, AlbumCard, PlaylistCard } from '@/components/Cards'
 import { TrackList } from '@/components/TrackList'
 import { Art, Empty, Modal, SkeletonGrid, Spinner } from '@/components/ui'
-import { OfflineButton, RemoveOfflineButton } from '@/components/Offline'
+import { DownloadList, OfflineButton, RemoveOfflineButton } from '@/components/Offline'
 import { RadioGrid, radioSongs } from '@/components/Radio'
 import { StrayDownloads } from '@/components/StrayDownloads'
 import { PlaylistSuggestions } from '@/components/PlaylistSuggestions'
@@ -372,6 +372,7 @@ export function Downloads() {
   const [loading, setLoading] = useState(true)
   const offlineIdSet = useOffline((state) => state.ids)
   const removeFromOffline = useOffline((state) => state.remove)
+  const downloaded = useOffline((state) => state.progress?.downloaded ?? 0)
   const syncing = useSync((state) => state.running)
   const [strays, setStrays] = useState<StrayDownload[]>([])
   const [elsewhere, setElsewhere] = useState(0)
@@ -390,6 +391,11 @@ export function Downloads() {
   useEffect(() => {
     void load()
   }, [load, offlineIdSet])
+
+  // The count goes up as songs arrive; the list follows when all are there.
+  useEffect(() => {
+    if (downloaded) void offlineUsage().then(setUsage)
+  }, [downloaded])
 
   // Downloads whose song left the server: counted above, but in no list. Not
   // while a sync is putting songs in and out.
@@ -455,6 +461,7 @@ export function Downloads() {
           {t("This browser has offered roughly %@ of storage, of which about %@ is in use (Kultr's library mirror included).", formatBytes(quota.data.quota), formatBytes(quota.data.usage ?? 0))}</p>
       ) : null}
 
+      <DownloadList />
       <StrayDownloads strays={strays} elsewhere={elsewhere} />
 
       {loading ? (

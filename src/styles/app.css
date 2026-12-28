@@ -2328,6 +2328,72 @@ p.devices__status {
   background: linear-gradient(90deg, var(--accent), rgb(var(--accent-r) var(--accent-g) var(--accent-b) / 0.6));
   transition: width var(--dur) var(--ease-out);
 }
+/* A running download, song by song. */
+.dl-list {
+  max-height: min(52vh, 520px);
+  overflow-y: auto;
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+.dl-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  /* Hundreds of songs: only those in sight are drawn. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 54px;
+}
+.dl-row:first-child {
+  border-top: 0;
+}
+.dl-row[data-state='waiting'] {
+  opacity: 0.6;
+}
+.dl-row .row__label,
+.dl-row .row__hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dl-row .syncbar {
+  height: 5px;
+  margin-top: 5px;
+}
+.dl-row__icon {
+  flex: none;
+  width: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.dl-row__state {
+  flex: none;
+  max-width: 45%;
+  text-align: end;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.dl-row__state small {
+  display: block;
+  color: var(--ink-3);
+}
+.dl-more {
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  text-align: start;
+  font-size: 11px;
+  color: var(--ink-3);
+  min-width: 0;
+}
+.dl-more span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));

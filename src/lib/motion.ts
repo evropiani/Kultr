@@ -133,14 +133,19 @@ export function useSlidingIndicator(
     // turning a resize into a slide. An observer reports once as soon as it
     // starts watching, which is not a resize, and acting on it would cut
     // short the slide that just began.
-    let size = `${box.offsetWidth}x${box.offsetHeight}`
+    // The item is watched too: when something new needs room in a full
+    // container, its items shrink and move while its own size stays.
+    const active = box.querySelector<HTMLElement>(selector)
+    const measure = () => [box.offsetWidth, box.offsetHeight, active?.offsetTop, active?.offsetHeight].join()
+    let size = measure()
     const observer = new ResizeObserver(() => {
-      const now = `${box.offsetWidth}x${box.offsetHeight}`
+      const now = measure()
       if (now === size) return
       size = now
       place(false)
     })
     observer.observe(box)
+    if (active) observer.observe(active)
     return () => observer.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)

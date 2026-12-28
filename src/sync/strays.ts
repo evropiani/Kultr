@@ -68,7 +68,7 @@ async function infoFromFile(id: string, row: NonNullable<Awaited<ReturnType<type
   const suffix = row.fileName?.split('.').pop()?.toLowerCase() ?? SUFFIXES.find(([type]) => row.contentType.includes(type))?.[1]
   const info: OfflineInfo = {
     songId: id,
-    title: row.fileName?.replace(/\.[^.]+$/, '') ?? t('Unknown song'),
+    title: row.fileName?.split('/').pop()?.replace(/\.[^.]+$/, '') ?? t('Unknown song'),
     suffix,
   }
   try {

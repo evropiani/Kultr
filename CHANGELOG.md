@@ -7,6 +7,22 @@ only fixed.
 
 ---
 
+## 1.24.0 — 2026-12-28
+
+### 2026-12-28 10:48 — A folder for each album, and every song as it downloads
+
+- **Downloads are sorted into albums.** In your folder, each album now has its
+  own: "Artist - Album", with the songs numbered inside. Songs with guests stay
+  with their album.
+- **What you have already is sorted too.** The app for Linux and Windows moves
+  your songs into their album folders the first time it starts. Nothing is
+  downloaded again.
+- **See every song as it downloads.** The Offline page lists them all, each
+  with its own progress: what is loading, what is next and what is done.
+- **Songs that fail are named,** with the reason, and stay listed until you try
+  again or close the list.
+- **The mark in the sidebar stays on its page** while something downloads.
+
 ## 1.23.1 — 2026-12-28
 
 ### 2026-12-28 09:55 — Sync offline works on Linux and Windows

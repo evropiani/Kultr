@@ -72,7 +72,11 @@ export interface DesktopBridge {
     /** Kultr's own folder inside the music folder, made when it isn't there yet. */
     own(): Promise<{ path: string; name: string }>
     pick(): Promise<{ path: string; name: string } | null>
+    /** Fails when the folder can't be read right now. */
+    check(root: string): Promise<void>
+    /** Every file, those in album folders as "folder/file". */
     list(root: string): Promise<string[]>
+    move(root: string, from: string, to: string): Promise<void>
     write(root: string, name: string, bytes: ArrayBuffer): Promise<void>
     remove(root: string, name: string): Promise<void>
   }

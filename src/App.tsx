@@ -162,6 +162,7 @@ function useBootstrap(): void {
     void (async () => {
       const connected = await auth.reconnect()
       void useOffline.getState().refresh()
+      void useOffline.getState().arrange()
       usePlayer.getState().init()
       await usePlayer.getState().restoreSession()
       startDevices()

@@ -32,7 +32,9 @@ contextBridge.exposeInMainWorld('kultrDesktop', {
   downloads: {
     own: () => call('kultr:downloads-own'),
     pick: () => call('kultr:downloads-pick'),
+    check: (root) => call('kultr:downloads-check', root),
     list: (root) => call('kultr:downloads-list', root),
+    move: (root, from, to) => call('kultr:downloads-move', root, from, to),
     write: (root, name, bytes) => call('kultr:downloads-write', root, name, bytes),
     remove: (root, name) => call('kultr:downloads-remove', root, name),
   },
