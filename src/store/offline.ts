@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Song } from '@/api/types'
 import { offlineIdSet, offlineUsage } from '@/db'
 import {
+  ownDownloadFolder,
   pickDownloadFolder,
   supportsFolderDownloads,
   getStoredFolder,
@@ -33,7 +34,8 @@ interface OfflineState {
   download: (songs: Song[], label?: string) => Promise<void>
   remove: (songIds: string[]) => Promise<void>
   cancel: () => void
-  chooseDestination: (destination: 'browser' | 'folder') => Promise<void>
+  /** `own` is the folder Kultr makes itself, in the desktop app. */
+  chooseDestination: (destination: 'browser' | 'folder' | 'own') => Promise<void>
   dismissPrompt: () => void
 }
 
@@ -75,10 +77,17 @@ export const useOffline = create<OfflineState>((set, get) => ({
 
     // A folder destination whose handle has gone (cleared, or permission
     // withdrawn) needs re-picking, and the picker needs this click's gesture.
+    // Kultr's own folder is simply made again.
     if (config.offlineDestination === 'folder') {
       const handle = await getStoredFolder()
       if (!handle || !(await ensureFolderPermission(handle, true))) {
-        const picked = await pickDownloadFolder().catch(() => null)
+        let picked
+        try {
+          picked = config.offlineOwnFolder ? await ownDownloadFolder() : await pickDownloadFolder()
+        } catch (err) {
+          useToast.getState().show(t("Could not open that folder: %@", err instanceof Error ? err.message : String(err)), 'error')
+          return
+        }
         if (!picked) {
           useToast
             .getState()
@@ -157,13 +166,19 @@ export const useOffline = create<OfflineState>((set, get) => ({
     const songs = get().pending
     const config = settings()
 
-    if (destination === 'folder') {
+    if (destination !== 'browser') {
       // Still inside the click that answered the prompt, so the picker opens.
-      const picked = await pickDownloadFolder().catch(() => null)
+      let picked
+      try {
+        picked = destination === 'own' ? await ownDownloadFolder() : await pickDownloadFolder()
+      } catch (err) {
+        useToast.getState().show(t("Could not open that folder: %@", err instanceof Error ? err.message : String(err)), 'error')
+      }
       if (!picked) return
       config.merge({
         offlineDestination: 'folder',
         offlineFolderName: picked.name,
+        offlineOwnFolder: destination === 'own',
         offlineDestinationChosen: true,
       })
     } else {

@@ -19,7 +19,7 @@ const exported = exportableSettings(state)
 const keys = Object.keys(exported)
 assert('carries the settings that matter', keys.includes('crossfadeSeconds') && keys.includes('injektBars') && keys.includes('theme'))
 assert('no password-shaped key', !keys.some((k) => /pass|secret|token|credential|username|server|auth/i.test(k)), `-> ${keys.filter((k) => /pass|secret|token|credential|username|server|auth/i.test(k)).join(', ') || 'none'}`)
-assert('the download folder stays on this device', !keys.includes('offlineFolderName') && !keys.includes('offlineDestination'))
+assert('the download folder stays on this device', !keys.includes('offlineFolderName') && !keys.includes('offlineDestination') && !keys.includes('offlineOwnFolder'))
 assert('no store methods leak in', !keys.includes('set') && !keys.includes('merge') && !keys.includes('reset'))
 
 console.log('\n== A file round-trips ==')

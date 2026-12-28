@@ -1,7 +1,7 @@
 {
   "name": "kultr-desktop",
   "productName": "Kultr",
-  "version": "1.23.0",
+  "version": "1.23.1",
   "description": "Kultr for Windows and Linux: a music player for Navidrome, or for the music on your computer.",
   "author": "evropiani",
   "license": "AGPL-3.0-only",
@@ -31,6 +31,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "downloads.cjs",
       "editing.cjs",
       "guard.cjs",
       "swap.cjs",

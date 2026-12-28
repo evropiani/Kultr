@@ -7,6 +7,21 @@ only fixed.
 
 ---
 
+## 1.23.1 — 2026-12-28
+
+### 2026-12-28 09:55 — Sync offline works on Linux and Windows
+
+- **Kultr can make its own folder for downloads.** The app for Linux and
+  Windows now offers "Kultr's own folder" in place of "Inside this browser": a
+  folder called Kultr in your Music folder, with nothing to choose. You can
+  still pick another one.
+- **Choosing a folder does something again.** The app turned every folder down
+  and said nothing about it.
+- **Downloads in a folder play after a restart,** also with no connection to
+  your server.
+- **Songs with very long names,** in Arabic or Japanese for example, are saved
+  too.
+
 ## 1.23.0 — 2026-12-27
 
 ### 2026-12-27 01:30 — A new start, a new sign-in

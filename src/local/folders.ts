@@ -67,6 +67,15 @@ export interface DesktopBridge {
   /** Stop letting the page read a folder (after it is removed from Kultr). */
   forgetFolder?(root: string): Promise<void>
   openExternal?(url: string): void
+  /** The folder "Sync offline" saves songs in. */
+  downloads?: {
+    /** Kultr's own folder inside the music folder, made when it isn't there yet. */
+    own(): Promise<{ path: string; name: string }>
+    pick(): Promise<{ path: string; name: string } | null>
+    list(root: string): Promise<string[]>
+    write(root: string, name: string, bytes: ArrayBuffer): Promise<void>
+    remove(root: string, name: string): Promise<void>
+  }
 }
 
 export function desktop(): DesktopBridge | null {

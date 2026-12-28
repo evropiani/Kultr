@@ -155,6 +155,10 @@ drop target.
 
 **Settings → Offline → Download location.**
 
+In the app for Linux and Windows, downloads go to **Kultr's own folder**, which
+it makes inside your Music folder, or to **a folder** you pick. In a browser
+there are two choices:
+
 - **This browser** — works everywhere. The files live in IndexedDB and only
   Kultr can reach them, and the browser may evict them if storage runs short.
 - **A folder** — you pick a folder once and files land there named
@@ -164,8 +168,8 @@ drop target.
 
 A web page cannot be given an arbitrary path — it can only write where someone
 has explicitly pointed it through a file dialog. That is why this is a picker
-rather than a text field. If no location has been chosen the first download
-asks.
+rather than a text field. If no location has been chosen the first download in a
+browser asks.
 
 With **Prefer offline copies** on (the default), a saved track always plays from
 the browser rather than streaming — which is also nice on a metered connection

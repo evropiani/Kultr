@@ -1,5 +1,5 @@
 // The small bridge the desktop app adds to the page: choosing music folders
-// and reading them, and saving edited songs (to the server's files or a music
+// and reading them, the folder downloads go to, and saving edited songs (to the server's files or a music
 // folder), and the computer's volume, through the main process. Nothing else of Node or Electron is
 // reachable from the page.
 
@@ -29,6 +29,13 @@ contextBridge.exposeInMainWorld('kultrDesktop', {
   listFiles: (root, extensions) => ipcRenderer.invoke('kultr:list-files', root, extensions),
   fileUrl: (root, rel) =>
     `${base}/__kultr/file?token=${info.token}&root=${encodeURIComponent(root)}&rel=${encodeURIComponent(rel)}`,
+  downloads: {
+    own: () => call('kultr:downloads-own'),
+    pick: () => call('kultr:downloads-pick'),
+    list: (root) => call('kultr:downloads-list', root),
+    write: (root, name, bytes) => call('kultr:downloads-write', root, name, bytes),
+    remove: (root, name) => call('kultr:downloads-remove', root, name),
+  },
   openExternal: (url) => ipcRenderer.invoke('kultr:open-external', url),
   volume: {
     watch: (on) => ipcRenderer.send('kultr:volume-watch', Boolean(on)),

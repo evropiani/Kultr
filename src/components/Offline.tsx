@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Check, FolderDown, HardDrive, Loader2, Trash2, X } from 'lucide-react'
+import { Check, FolderDown, HardDrive, Loader2, Music, Trash2, X } from 'lucide-react'
 import type { Song } from '@/api/types'
 import { formatBytes } from '@/lib/format'
-import { supportsFolderDownloads } from '@/lib/filesystem'
+import { makesOwnFolder, supportsFolderDownloads } from '@/lib/filesystem'
 import { countPending, useOffline } from '@/store/offline'
 import { Modal } from './ui'
 import { isLocalId } from '@/local/files'
@@ -125,13 +125,23 @@ export function OfflineDestinationPrompt() {
           </span>
         </button>
 
-        <button className="login__profile" onClick={() => void chooseDestination('browser')}>
-          <HardDrive size={17} />
-          <span style={{ flex: 1, minWidth: 0 }}>
-            {t("Inside this browser")}<small>
-              {t("Nothing to choose, works everywhere — but the files are only reachable from Kultr, and the browser may evict them if storage runs low.")}</small>
-          </span>
-        </button>
+        {makesOwnFolder() ? (
+          <button className="login__profile" onClick={() => void chooseDestination('own')}>
+            <Music size={17} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              {t("Kultr's own folder")}<small>
+                {t("Nothing to choose: Kultr makes a folder called Kultr in your Music folder and saves everything there.")}</small>
+            </span>
+          </button>
+        ) : (
+          <button className="login__profile" onClick={() => void chooseDestination('browser')}>
+            <HardDrive size={17} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              {t("Inside this browser")}<small>
+                {t("Nothing to choose, works everywhere — but the files are only reachable from Kultr, and the browser may evict them if storage runs low.")}</small>
+            </span>
+          </button>
+        )}
       </div>
 
       {!supportsFolderDownloads() ? (

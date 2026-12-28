@@ -20,6 +20,7 @@ export const SETTINGS_FILE_VERSION = 1
 const DEVICE_LOCAL_KEYS = [
   'offlineFolderName',
   'offlineDestination',
+  'offlineOwnFolder',
   'offlineDestinationChosen',
   'hasSeenWelcome',
   'muted',

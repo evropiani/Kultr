@@ -1,5 +1,6 @@
 import { getMeta, setMeta } from '@/db'
 import type { Song } from '@/api/types'
+import { desktop } from '@/local/folders'
 
 /**
  * Downloading to a real folder on disk.
@@ -12,6 +13,9 @@ import type { Song } from '@/api/types'
  * The handle survives reloads because it is stored in IndexedDB, but the
  * *permission* may not, so it is re-checked (and if necessary re-requested,
  * which needs a user gesture) before every batch.
+ *
+ * The desktop app has its own bridge instead: Kultr's own folder, made inside
+ * the music folder, or one the person picks.
  *
  * Chromium browsers support this. Firefox and Safari do not, and there fall
  * back to storing audio inside the browser, which works everywhere but is not
@@ -52,13 +56,64 @@ interface PickerWindow {
   }) => Promise<DirectoryHandle>
 }
 
+/** A download folder of the desktop app, as it is stored: where it is, not a handle to it. */
+interface DesktopFolder {
+  kind: 'desktop'
+  path: string
+  name: string
+}
+
+/** The same folder with the shape of the browser's own handle, so nothing else has to know. */
+function desktopHandle({ path, name }: DesktopFolder): DirectoryHandle | null {
+  const bridge = desktop()
+  const files = bridge?.downloads
+  if (!bridge || !files) return null
+  return {
+    kind: 'directory',
+    name,
+    getFileHandle: async (file) => ({
+      kind: 'file',
+      name: file,
+      async getFile() {
+        const response = await fetch(bridge.fileUrl(path, file))
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const blob = await response.blob()
+        return new File([blob], file, { type: blob.type })
+      },
+      async createWritable() {
+        const parts: BlobPart[] = []
+        return {
+          write: async (data) => void parts.push(data),
+          close: async () => files.write(path, file, await new Blob(parts).arrayBuffer()),
+        }
+      },
+    }),
+    removeEntry: (file) => files.remove(path, file),
+    // Nothing to ask for, but the folder can be gone: a drive that isn't plugged in.
+    queryPermission: () => files.list(path).then(() => 'granted' as const, () => 'denied' as const),
+    requestPermission: () => files.list(path).then(() => 'granted' as const, () => 'denied' as const),
+    async *values() {
+      for (const file of await files.list(path)) yield await this.getFileHandle(file)
+    },
+  }
+}
+
 /** Whether this browser can write to a folder the person chooses. */
 export function supportsFolderDownloads(): boolean {
+  if (desktop()?.downloads) return true
   return typeof (window as unknown as PickerWindow).showDirectoryPicker === 'function'
 }
 
 /** Ask the person for a folder. Must be called from a user gesture. */
 export async function pickDownloadFolder(): Promise<DirectoryHandle | null> {
+  const files = desktop()?.downloads
+  if (files) {
+    const picked = await files.pick()
+    if (!picked) return null
+    const folder: DesktopFolder = { kind: 'desktop', path: picked.path, name: picked.name }
+    await setMeta(HANDLE_KEY, folder)
+    return desktopHandle(folder)
+  }
   const picker = (window as unknown as PickerWindow).showDirectoryPicker
   if (!picker) return null
   try {
@@ -72,9 +127,22 @@ export async function pickDownloadFolder(): Promise<DirectoryHandle | null> {
   }
 }
 
+/** Whether Kultr can make a folder for downloads by itself (the desktop app). */
+export const makesOwnFolder = (): boolean => Boolean(desktop()?.downloads)
+
+/** Send downloads to Kultr's own folder, made when it isn't there. Null in a browser, which can't make one. */
+export async function ownDownloadFolder(): Promise<DirectoryHandle | null> {
+  const files = desktop()?.downloads
+  if (!files) return null
+  const own = await files.own()
+  const folder: DesktopFolder = { kind: 'desktop', path: own.path, name: own.name }
+  await setMeta(HANDLE_KEY, folder)
+  return desktopHandle(folder)
+}
+
 export async function getStoredFolder(): Promise<DirectoryHandle | null> {
-  const handle = await getMeta<DirectoryHandle | null>(HANDLE_KEY, null)
-  return handle ?? null
+  const kept = await getMeta<DirectoryHandle | DesktopFolder | null>(HANDLE_KEY, null)
+  return kept?.kind === 'desktop' ? desktopHandle(kept) : (kept ?? null)
 }
 
 export async function clearDownloadFolder(): Promise<void> {
@@ -121,7 +189,19 @@ function safe(part: string): string {
 export function fileNameFor(song: Song, extension?: string): string {
   const ext = (extension || song.suffix || 'mp3').replace(/^\./, '')
   const track = song.track ? String(song.track).padStart(2, '0') + ' ' : ''
-  return `${safe(song.artist ?? 'Unknown Artist')} - ${safe(song.album ?? 'Unknown Album')} - ${track}${safe(song.title)} [${song.id}].${ext}`
+  const end = ` [${song.id}].${ext}`
+  const name = `${safe(song.artist ?? 'Unknown Artist')} - ${safe(song.album ?? 'Unknown Album')} - ${track}${safe(song.title)}`
+  return fit(name, 255 - bytesOf(end)) + end
+}
+
+const bytesOf = (text: string) => new TextEncoder().encode(text).length
+
+/** Cut to what a file name can hold, which is counted in bytes: an Arabic letter takes two, a Japanese one three. */
+function fit(name: string, room: number): string {
+  if (bytesOf(name) <= room) return name
+  const letters = [...name]
+  while (letters.length && bytesOf(letters.join('')) > room) letters.pop()
+  return letters.join('').trim()
 }
 
 export async function writeToFolder(

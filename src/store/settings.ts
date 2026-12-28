@@ -124,6 +124,8 @@ export interface SettingsState {
   /** Display name of the chosen folder; the handle itself lives in IndexedDB. */
   offlineFolderName: string
   offlineConcurrency: number
+  /** Downloads go to the folder Kultr made itself (desktop app), not to one someone picked. */
+  offlineOwnFolder: boolean
   /** Whether the person has been asked where downloads should go. */
   offlineDestinationChosen: boolean
 
@@ -236,6 +238,7 @@ export const DEFAULT_SETTINGS = {
 
   offlineDestination: 'browser' as OfflineDestination,
   offlineFolderName: '',
+  offlineOwnFolder: false,
   offlineConcurrency: 3,
   offlineDestinationChosen: false,
 

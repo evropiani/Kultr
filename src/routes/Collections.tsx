@@ -32,6 +32,7 @@ import { useSync } from '@/store/sync'
 import { useToast } from '@/store/ui'
 import { useOffline } from '@/store/offline'
 import { askForStrays, strayDownloads, type StrayDownload } from '@/sync/strays'
+import { makesOwnFolder } from '@/lib/filesystem'
 import { settings, useSettings } from '@/store/settings'
 import { Grid, AlbumCard, PlaylistCard } from '@/components/Cards'
 import { TrackList } from '@/components/TrackList'
@@ -374,7 +375,7 @@ export function Downloads() {
   const syncing = useSync((state) => state.running)
   const [strays, setStrays] = useState<StrayDownload[]>([])
   const [elsewhere, setElsewhere] = useState(0)
-  const destination = useSettings((state) => state.offlineDestination)
+  const destination = useSettings((state) => (makesOwnFolder() && !state.offlineDestinationChosen ? 'folder' : state.offlineDestination))
   const folderName = useSettings((state) => state.offlineFolderName)
 
   const load = useCallback(async () => {
@@ -424,7 +425,9 @@ export function Downloads() {
         <div className="page-head__title">
           <h1>{t("Offline")}</h1>
           <span className="page-head__sub">
-            {t("%@ · %@ stored in this browser", formatCount(usage.count, 'track'), formatBytes(usage.bytes))}
+            {destination === 'folder'
+              ? t("%@ · %@ stored on this computer", formatCount(usage.count, 'track'), formatBytes(usage.bytes))
+              : t("%@ · %@ stored in this browser", formatCount(usage.count, 'track'), formatBytes(usage.bytes))}
             {strays.length ? <> · {t("%@ no longer on your server", strays.length)}</> : null}</span>
         </div>
         <div className="page-actions">
@@ -441,11 +444,13 @@ export function Downloads() {
 
       <p className="row__hint" style={{ marginBottom: 16 }}>
         {destination === 'folder'
-          ? t("Downloads go to the folder “%@”. Change it in Settings → Offline.", folderName || 'not chosen yet')
+          ? folderName || !makesOwnFolder()
+            ? t("Downloads go to the folder “%@”. Change it in Settings → Offline.", folderName || 'not chosen yet')
+            : t("The first time you download, Kultr asks where your songs should go.")
           : t("Downloads are stored inside this browser. Settings → Offline can point them at a real folder instead.")}
         {' '}{t("Syncing again only fetches tracks you do not already have.")}</p>
 
-      {quota.data?.quota ? (
+      {quota.data?.quota && destination === 'browser' ? (
         <p className="row__hint" style={{ marginBottom: 16 }}>
           {t("This browser has offered roughly %@ of storage, of which about %@ is in use (Kultr's library mirror included).", formatBytes(quota.data.quota), formatBytes(quota.data.usage ?? 0))}</p>
       ) : null}
@@ -456,7 +461,9 @@ export function Downloads() {
         <div className="skeleton" style={{ height: 240 }} />
       ) : songs.length === 0 && (strays.length || elsewhere) ? null : songs.length === 0 ? (
         <Empty icon={<HardDrive size={24} />} title={t("Nothing saved offline")}>
-          {t("Use “Save for offline” from any track menu. Files are stored inside this browser, so they play with no server connection at all — useful on a laptop, on a plane, or when your NAS is asleep.")}</Empty>
+          {destination === 'folder'
+            ? t("Use “Sync offline” above, or “Save for offline” from any track menu. Songs play from your folder with no server connection at all — useful on a laptop, on a plane, or when your NAS is asleep.")
+            : t("Use “Save for offline” from any track menu. Files are stored inside this browser, so they play with no server connection at all — useful on a laptop, on a plane, or when your NAS is asleep.")}</Empty>
       ) : (
         <TrackList
           songs={songs}

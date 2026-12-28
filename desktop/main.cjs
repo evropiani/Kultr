@@ -18,6 +18,7 @@ const fsp = require('node:fs/promises')
 const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
+const downloads = require('./downloads.cjs')
 const { setupEditing } = require('./editing.cjs')
 const { fromApp, handleOwn, isOwnPage, setOrigin } = require('./guard.cjs')
 const { setupVolume } = require('./volume.cjs')
@@ -85,6 +86,43 @@ function resolveInside(root, rel) {
   return full
 }
 
+// The one folder downloads go to: Kultr's own in the music folder, or another
+// one someone picked. Apart from the folders above, because it is the only one
+// the page may save files in and delete them from.
+
+const downloadsFile = () => path.join(app.getPath('userData'), 'download-folder.json')
+let downloadRoot = null
+
+function loadDownloadRoot() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(downloadsFile(), 'utf8')).path
+    return typeof saved === 'string' ? saved : null
+  } catch {
+    return null
+  }
+}
+
+function useForDownloads(folder) {
+  fs.mkdirSync(path.dirname(downloadsFile()), { recursive: true })
+  fs.writeFileSync(downloadsFile(), JSON.stringify({ path: folder }))
+  downloadRoot = folder
+}
+
+/** `root`, if it is the folder downloads go to. */
+function forDownloads(root) {
+  if (downloadRoot === null || root !== downloadRoot) throw new Error('That folder was not chosen in Kultr')
+  return downloadRoot
+}
+
+/** The absolute path of a downloaded song, or null when that is not what is asked for. */
+function downloadedFile(root, name) {
+  try {
+    return downloads.fileIn(forDownloads(root), name)
+  } catch {
+    return null
+  }
+}
+
 // ------------------------------------------------------------- the server --
 
 const TYPES = {
@@ -132,7 +170,9 @@ async function sendMusicFile(req, res, url) {
     res.writeHead(403).end()
     return
   }
-  const full = resolveInside(url.searchParams.get('root'), url.searchParams.get('rel') ?? '')
+  const root = url.searchParams.get('root')
+  const rel = url.searchParams.get('rel') ?? ''
+  const full = resolveInside(root, rel) ?? downloadedFile(root, rel)
   if (!full) {
     res.writeHead(403).end()
     return
@@ -391,6 +431,37 @@ handleOwn('kultr:list-files', async (_event, root, extensions) => {
   return { files, unreadable }
 })
 
+/** As for editing: what went wrong comes back as a message the page can show. */
+const handleDownloads = (channel, work) =>
+  handleOwn(channel, async (_event, ...args) => {
+    try {
+      return { ok: true, value: await work(...args) }
+    } catch (err) {
+      console.warn(`[kultr] ${channel} failed`, err)
+      return { ok: false, error: String(err?.message ?? err) }
+    }
+  })
+
+handleDownloads('kultr:downloads-own', async () => {
+  const music = app.getPath('music')
+  const own = await downloads.makeOwn(music)
+  useForDownloads(own)
+  return { path: own, name: `${path.basename(music)}/${path.basename(own)}` }
+})
+handleDownloads('kultr:downloads-pick', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: say('Choose a folder for your downloads', 'Wähle einen Ordner für deine Downloads'),
+    properties: ['openDirectory'],
+  })
+  if (result.canceled || !result.filePaths[0]) return null
+  const chosen = path.resolve(result.filePaths[0])
+  useForDownloads(chosen)
+  return { path: chosen, name: path.basename(chosen) || chosen }
+})
+handleDownloads('kultr:downloads-list', (root) => downloads.list(forDownloads(root)))
+handleDownloads('kultr:downloads-write', (root, name, bytes) => downloads.write(forDownloads(root), name, bytes))
+handleDownloads('kultr:downloads-remove', (root, name) => downloads.remove(forDownloads(root), name))
+
 handleOwn('kultr:open-external', (_event, url) => {
   if (typeof url === 'string' && /^https?:\/\//i.test(url)) void shell.openExternal(url)
 })
@@ -561,6 +632,7 @@ function buildMenu() {
 app.whenReady().then(async () => {
   if (process.platform === 'win32') app.setAppUserModelId('cc.kultr.desktop')
   allowedRoots = loadFolders()
+  downloadRoot = loadDownloadRoot()
   setupEditing({ resolveInside })
   setupVolume(() => BrowserWindow.getAllWindows()[0] ?? null)
   try {

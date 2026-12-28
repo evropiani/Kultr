@@ -31,7 +31,7 @@ import {
 import { destroyDatabase } from '@/db'
 import {
   clearDownloadFolder,
-  pickDownloadFolder,
+  makesOwnFolder,
   supportsFolderDownloads,
 } from '@/lib/filesystem'
 import { formatBytes } from '@/lib/format'
@@ -103,6 +103,9 @@ const ACCENTS = ['#ff7a3d', '#ffa733', '#f2613f', '#ff6b9a', '#ffd166', '#45d67a
 
 export function Settings() {
   const settings = useSettings()
+  // Before anything is chosen, the desktop app points at the folder it makes itself.
+  const downloadsTo =
+    makesOwnFolder() && (settings.offlineOwnFolder || !settings.offlineDestinationChosen) ? 'own' : settings.offlineDestination
   const auth = useAuth()
   // The music on this computer has its own panel, and is never exported.
   const servers = auth.profiles.filter((profile) => !isLocalProfile(profile))
@@ -812,60 +815,53 @@ export function Settings() {
         <Row
           label={t("Download location")}
           hint={
-            settings.offlineDestination === 'folder'
+            downloadsTo !== 'browser'
               ? settings.offlineFolderName
                 ? t("Saving to “%@”. Files are named Artist - Album - Track, so other players can read them.", settings.offlineFolderName)
                 : t("No folder chosen yet — you will be asked the first time you download.")
               : t("Stored inside this browser. Works everywhere, but only Kultr can reach the files and the browser may evict them if space runs short.")
           }
         >
-          <Segmented<OfflineDestination>
-            value={settings.offlineDestination}
-            onChange={async (value) => {
-              if (value === 'folder') {
-                if (!supportsFolderDownloads()) {
-                  useToast
-                    .getState()
-                    .show(
-                      t("This browser cannot write to a folder. Chrome, Edge and other Chromium browsers can."),
-                      'warning',
-                    )
-                  return
-                }
-                const picked = await pickDownloadFolder().catch(() => null)
-                if (!picked) return
-                settings.merge({
-                  offlineDestination: 'folder',
-                  offlineFolderName: picked.name,
-                  offlineDestinationChosen: true,
-                })
-              } else {
-                settings.merge({ offlineDestination: 'browser', offlineDestinationChosen: true })
+          <Segmented<OfflineDestination | 'own'>
+            value={downloadsTo}
+            onChange={(value) => {
+              if (value === 'folder' && !supportsFolderDownloads()) {
+                useToast
+                  .getState()
+                  .show(
+                    t("This browser cannot write to a folder. Chrome, Edge and other Chromium browsers can."),
+                    'warning',
+                  )
+                return
               }
+              void useOffline.getState().chooseDestination(value)
             }}
             options={[
-              { value: 'browser', label: t("This browser") },
+              // In the desktop app only for someone who chose it before Kultr had a folder.
+              ...(!makesOwnFolder() || downloadsTo === 'browser' ? [{ value: 'browser' as const, label: t("This browser") }] : []),
+              ...(makesOwnFolder() ? [{ value: 'own' as const, label: t("Kultr's own folder") }] : []),
               { value: 'folder', label: t("A folder") },
             ]}
           />
         </Row>
 
-        {settings.offlineDestination === 'folder' ? (
+        {downloadsTo === 'folder' && settings.offlineDestinationChosen ? (
           <Row
             label={t("Folder")}
-            hint={t("Browsers only allow writing where you have explicitly pointed the app, so the folder is chosen with a picker rather than typed as a path.")}
+            hint={
+              makesOwnFolder()
+                ? t("Click it to pick another one.")
+                : t("Browsers only allow writing where you have explicitly pointed the app, so the folder is chosen with a picker rather than typed as a path.")
+            }
           >
             <button
               className="pill"
-              onClick={async () => {
-                const picked = await pickDownloadFolder().catch(() => null)
-                if (picked) settings.merge({ offlineFolderName: picked.name })
-              }}
+              onClick={() => void useOffline.getState().chooseDestination('folder')}
             >
               <FolderDown size={14} />
               {settings.offlineFolderName || t("Choose a folder…")}
             </button>
-            {settings.offlineFolderName ? (
+            {settings.offlineFolderName && !makesOwnFolder() ? (
               <button
                 className="pill"
                 aria-label={t("Forget this folder")}
