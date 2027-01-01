@@ -1,0 +1,54 @@
+name: Counter
+
+# Puts evropiani.com's counter online at Cloudflare. It has nothing to do with
+# the Kultr app, which counts nothing: the counter's code is in the Website
+# repository (counter/), and only the Cloudflare secrets are here, next to the
+# messenger's (messenger.yml). Run by hand after a change there.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: counter
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: counter
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  deploy:
+    name: Test and put online
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: evropiani/Website
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: counter/package-lock.json
+      # Installed and tested without the token around.
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Put it online
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::The secret CLOUDFLARE_API_TOKEN is missing"; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::The secret CLOUDFLARE_ACCOUNT_ID is missing"; exit 1; }
+          npx wrangler deploy
+      - name: Check that it answers
+        run: node test/online.mjs
